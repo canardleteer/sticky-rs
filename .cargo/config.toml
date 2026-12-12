@@ -27,3 +27,5 @@ ESP_LOG = "info"
 # the pub/sub queue fills during a gray4 paint (`Lost event`). Firmware
 # only; host crates do not compile esp-radio.
 ESP_RADIO_CONFIG_EVENT_CHANNEL_CAPACITY = "16"
+# Preserve the three-frame TCP receive burst when using the small RX queue.
+ESP_RADIO_CONFIG_WIFI_MAX_BURST_SIZE = "3"

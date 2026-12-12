@@ -71,6 +71,8 @@ use esp_hal::time::Rate;
 use esp_hal::timer::timg::TimerGroup;
 use esp_hal::Blocking;
 use esp_println::println;
+#[cfg(any(feature = "radio", feature = "wifi"))]
+use esp_radio::wifi::{ControllerConfig, WifiController, WifiError};
 #[cfg(feature = "storage")]
 use littlefs2_sys as _;
 
@@ -105,6 +107,16 @@ static EVENTS: Channel<CriticalSectionRawMutex, Event, 32> = Channel::new();
 static BEEPS: Channel<CriticalSectionRawMutex, Beep, 4> = Channel::new();
 /// Atomic count of UART events discarded when the bounded queue was full.
 static DROPPED: AtomicU32 = AtomicU32::new(0);
+
+/// Retain the five-frame RX queue from esp-radio 1.0.0-beta.1 for internal RAM.
+#[cfg(any(feature = "radio", feature = "wifi"))]
+const WIFI_RX_QUEUE_SIZE: usize = 5;
+/// Retain the three in-flight TX frames from the same release.
+#[cfg(any(feature = "radio", feature = "wifi"))]
+const WIFI_TX_QUEUE_SIZE: usize = 3;
+/// Retain the previous 5 dBm Wi-Fi limit, in the driver's quarter-dBm units.
+#[cfg(any(feature = "radio", feature = "wifi"))]
+const WIFI_MAX_TX_POWER: i8 = 20;
 
 /// How many PDM windows the mic task should print as `pcm` rows.
 #[cfg(feature = "mic")]
@@ -400,13 +412,14 @@ struct SpawnParts {
 }
 
 /// Start UART log, keys, glass, IMU, beep, and panel.
+/// With storage, give Core 1 the panel and SD devices on SPI2 after Core 0's
+/// scheduler is running. The RTOS reserves the inter-core interrupts.
 fn spawn_tasks(
     spawner: &Spawner,
     parts: SpawnParts,
     start: Scene,
     rotation: PageRotation,
     #[cfg(feature = "storage")] cpu_control: esp_hal::peripherals::CPU_CTRL<'static>,
-    #[cfg(feature = "storage")] int1: esp_hal::peripherals::FROM_CPU_INTR1<'static>,
 ) {
     spawner.spawn(log_task().expect("log task"));
     spawner.spawn(
@@ -443,7 +456,6 @@ fn spawn_tasks(
             static_cell::StaticCell::new();
         esp_rtos::start_second_core(
             cpu_control,
-            int1,
             CORE1_STACK.init(esp_hal::system::Stack::new()),
             move || {
                 CORE1_EXECUTOR
@@ -463,6 +475,22 @@ fn spawn_tasks(
             },
         );
     }
+}
+
+/// Start the onboard Wi-Fi radio in station mode after RTOS startup.
+/// The controller retains the world-safe country setting from esp-radio.
+/// Propagate initialization or TX-limit errors before spawning radio work.
+#[cfg(any(feature = "radio", feature = "wifi"))]
+fn start_wifi(
+    wifi: esp_hal::peripherals::WIFI<'static>,
+) -> Result<WifiController<'static>, WifiError> {
+    let config = ControllerConfig::default()
+        .with_rx_queue_size(WIFI_RX_QUEUE_SIZE)
+        .with_tx_queue_size(WIFI_TX_QUEUE_SIZE);
+    let mut controller = WifiController::new(wifi, config)?;
+    // The driver applies the power limit only after it has started Wi-Fi.
+    controller.set_max_tx_power(WIFI_MAX_TX_POWER)?;
+    Ok(controller)
 }
 
 /// Latch, park hazards, bring up buses, then hand the unit to Embassy.
@@ -612,8 +640,10 @@ async fn main(spawner: Spawner) {
     );
     let epd_rail = enable_epd_rail(peripherals.GPIO47, latch.witness(), &mut delay);
 
+    // TIMG0 timer 0 drives the scheduler. The RTOS claims its software
+    // interrupts internally before Embassy tasks and the radio start.
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     #[cfg(feature = "storage")]
     spawner.spawn(
@@ -667,8 +697,6 @@ async fn main(spawner: Spawner) {
         start_rotation,
         #[cfg(feature = "storage")]
         peripherals.CPU_CTRL,
-        #[cfg(feature = "storage")]
-        peripherals.FROM_CPU_INTR1,
     );
 
     #[cfg(feature = "mic")]

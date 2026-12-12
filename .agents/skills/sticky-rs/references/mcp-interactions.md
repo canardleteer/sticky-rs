@@ -181,6 +181,13 @@ edges under [Difficult / crude](#difficult--crude).
 
 ## Discoveries
 
+- Dependency refresh (2026-12-11), fresh subagent with rmcp 3.13.0 and
+  ConnectRPC 0.10.0. An isolated runtime directory verified all twelve
+  tool schemas, three prompts, three resources, and the missing-owner
+  response. A loopback protobuf fixture handled eight broker calls for
+  status, target discovery, ordered logs, and storage. The test covered
+  successful and rejected correlated receipts, input bounds, and
+  `externalPower=false`. The stdio server exited cleanly at EOF.
 - Storage after dependency refresh (2026-11-01), fresh subagent:
   116 host-only checks and 41 loopback mock ConnectRPC calls passed
   with rmcp 3.8. All twelve schemas, nine storage operations, three

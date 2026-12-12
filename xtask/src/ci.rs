@@ -158,7 +158,20 @@ fn step(repo_root: &Path, program: &str, args: &[&str]) -> Result<(), Error> {
         .collect::<Vec<_>>()
         .join(" ");
     eprintln!("==> {shown}");
-    let status = Command::new(program)
+    let mut command = Command::new(program);
+    // Espressif's Clang defaults to Xtensa, including when host bindgen omits
+    // a target. Let host steps discover system Clang and keep the espup
+    // settings in the parent for the firmware commands.
+    for key in ["LIBCLANG_PATH", "CLANG_PATH"] {
+        if env::var_os(key).is_some_and(|path| {
+            Path::new(&path)
+                .components()
+                .any(|component| component.as_os_str() == "esp-clang")
+        }) {
+            command.env_remove(key);
+        }
+    }
+    let status = command
         .args(args)
         .current_dir(repo_root)
         .status()

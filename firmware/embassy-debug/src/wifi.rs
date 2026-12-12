@@ -63,11 +63,10 @@ use esp_hal::peripherals::WIFI;
 use esp_println::println;
 use esp_radio::wifi::ap::AccessPointConfig;
 use esp_radio::wifi::event::EventInfo;
-use esp_radio::wifi::scan::{ScanConfig as WifiScanConfig, ScanTypeConfig};
+use esp_radio::wifi::scan::{AccessPointInfo, ScanConfig as WifiScanConfig, ScanTypeConfig};
 use esp_radio::wifi::sta::StationConfig;
 use esp_radio::wifi::{
-    AuthenticationMethod, AuthenticationMethodConfig, Config, ControllerConfig, Interface,
-    WifiController,
+    AuthenticationMethod, AuthenticationMethodConfig, Config, Interface, WifiController, WifiError,
 };
 
 /// Static Wi-Fi UART prefix, shared with the image's public event formatter.
@@ -281,7 +280,7 @@ fn bump_view() {
 
 /// Print `wifi_ap` with the **new** count and request a gray4 refresh.
 ///
-/// [`AtomicU16::fetch_update`] returns the previous value — do not emit
+/// [`AtomicU16::try_update`] returns the previous value — do not emit
 /// that as `clients=`. Never a station MAC.
 fn publish_ap_clients(clients: u16) {
     emit(Event::WifiAp {
@@ -295,7 +294,7 @@ fn publish_ap_clients(clients: u16) {
 /// Saturating decrement of [`AP_CLIENTS`]. Returns the stored value.
 fn decrement_ap_clients() -> u16 {
     let mut next = 0;
-    let _ = AP_CLIENTS.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
+    let _ = AP_CLIENTS.try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
         next = cur.saturating_sub(1);
         Some(next)
     });
@@ -438,8 +437,9 @@ impl core::fmt::Write for BufWriter<'_> {
     }
 }
 
-/// Histogram + top four by RSSI. UART is counts; SSIDs stay on glass.
-fn process_survey_results(aps: &[esp_radio::wifi::ap::AccessPointInfo]) {
+/// Summarize a completed Wi-Fi scan for the channel histogram and rank the
+/// strongest four results by RSSI. UART receives counts and SSIDs stay on glass.
+fn process_survey_results(aps: &[AccessPointInfo]) {
     let mut ch1_count = 0u16;
     let mut ch6_count = 0u16;
     let mut ch11_count = 0u16;
@@ -498,12 +498,21 @@ fn process_survey_results(aps: &[esp_radio::wifi::ap::AccessPointInfo]) {
     bump_view();
 }
 
+/// Reconfigure the Wi-Fi interface and restore the firmware TX cap after the
+/// driver may have restarted it. Return either driver error to the manager.
+fn configure_wifi(controller: &mut WifiController<'_>, config: &Config) -> Result<(), WifiError> {
+    controller.set_config(config)?;
+    controller.set_max_tx_power(crate::WIFI_MAX_TX_POWER)
+}
+
 /// Drop SoftAP and return the controller to STA. Emits `wifi_ap state=stopped`.
 async fn stop_hotspot(controller: &mut WifiController<'static>) {
     if HOTSPOT_ACTIVE.swap(false, Ordering::Release) {
         AP_CLIENTS.store(0, Ordering::Relaxed);
         HTTP_REQUESTS.store(0, Ordering::Relaxed);
-        let _ = controller.set_config(&Config::Station(StationConfig::default()));
+        if configure_wifi(controller, &Config::Station(StationConfig::default())).is_err() {
+            println!("{LOG}: wifi station setup failed");
+        }
         emit(Event::WifiAp {
             t_ms: now_ms(),
             active: false,
@@ -672,7 +681,13 @@ async fn wifi_manager_task(mut controller: WifiController<'static>) {
                 handle_command(cmd, &mut controller).await;
             }
             WifiMode::SurveyScanning => {
-                let _ = controller.set_config(&Config::Station(StationConfig::default()));
+                if configure_wifi(&mut controller, &Config::Station(StationConfig::default()))
+                    .is_err()
+                {
+                    println!("{LOG}: wifi station setup failed");
+                    set_wifi_mode(WifiMode::Idle);
+                    continue;
+                }
                 let scan_cfg = WifiScanConfig::default()
                     .with_max(WIFI_MAX)
                     .with_show_hidden(true)
@@ -699,7 +714,13 @@ async fn wifi_manager_task(mut controller: WifiController<'static>) {
                             AP_PASSWORD.try_into().unwrap(),
                         )),
                 );
-                let _ = controller.set_config(&ap_cfg);
+                if configure_wifi(&mut controller, &ap_cfg).is_err() {
+                    println!("{LOG}: wifi access point setup failed");
+                    set_wifi_mode(WifiMode::Idle);
+                    // Drop the controller so an AP cannot keep transmitting if
+                    // setting its power limit failed after start.
+                    return;
+                }
                 apply_softap_idle_timeout();
                 HOTSPOT_ACTIVE.store(true, Ordering::Release);
                 AP_CLIENTS.store(0, Ordering::Relaxed);
@@ -742,10 +763,7 @@ async fn wifi_manager_task(mut controller: WifiController<'static>) {
 /// BLE pairing keeps [`esp_hal::peripherals::BT`]. Do not init NVS.
 pub fn init_wifi(wifi: WIFI<'static>, spawner: Spawner) {
     let wifi_ap_device = Interface::access_point();
-    let Ok(controller) = WifiController::new(
-        wifi,
-        ControllerConfig::default().with_initial_config(Config::Station(StationConfig::default())),
-    ) else {
+    let Ok(controller) = crate::start_wifi(wifi) else {
         println!("{LOG}: wifi controller failed");
         return;
     };

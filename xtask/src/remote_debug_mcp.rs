@@ -695,7 +695,6 @@ fn resources() -> Vec<Resource> {
 }
 
 /// Serve stdio MCP until the client disconnects.
-#[must_use]
 pub fn serve() -> ExitCode {
     match tokio::runtime::Builder::new_multi_thread()
         .enable_all()

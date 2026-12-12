@@ -88,7 +88,9 @@ and accepted the risk.
 The SSD1677 OTP can hold panel waveforms; the datasheet also provides
 `Write LUT register` (0x32) for a 105-byte MCU table. Seeed’s Sticky driver
 uses **OTP** for full, partial, and gray4 (no 0x32). That path is recorded in
-[display.md](display.md).
+[display.md](display.md). Seeed now ships an SSD2677 module under the same
+product number. Identify the fitted controller before applying the recorded
+SSD1677 sequence. [SSD2677 qualification](../resources/not-yet-confirmed.md#nyk-ssd2677-panel)
 
 Consequences:
 

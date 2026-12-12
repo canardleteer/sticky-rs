@@ -5,11 +5,11 @@ members, **not** default-members. Host `cargo test` must not
 compile them. Root rules still apply: [AGENTS.md](../AGENTS.md).
 Board contract:
 [seeed-sticky-hardware](../.agents/skills/seeed-sticky-hardware/SKILL.md).
-Official Seeed C++ (dashboard / peripheral zips and the three
-ESP-IDF guides) is wiring intent in that skill’s
-[catalog.md](../.agents/skills/seeed-sticky-hardware/references/catalog.md).
-Do not treat those sequences as electrical fact. Do not `idf.py`
-them from this tree.
+Seeed's current Git examples detect SSD1677 and SSD2677. The archived demos
+supply the earlier SSD1677 sequences. Use the
+[source catalog](../.agents/skills/seeed-sticky-hardware/references/catalog.md)
+for wiring intent. Confirm electrical behavior on the identified module.
+Device I/O stays with `cargo xtask`.
 
 Human how-to (what the image does, numbered flash / listen
 steps) lives in each package `README.md` and

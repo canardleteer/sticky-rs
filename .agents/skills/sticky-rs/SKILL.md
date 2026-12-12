@@ -34,7 +34,9 @@ Use the [workspace manifest](../../../Cargo.toml) for the Rust minimum and the
 See [crate choices](../../../docs/CRATES.md) for dependency rationale.
 
 Use `cargo xtask ci --release-firmware` to run the gate and validate the
-four linked ESP32-S3 app payloads against factory `app0`.
+four linked ESP32-S3 app payloads against factory `app0`. For upstream host
+and firmware differences awaiting verification, see the
+[NYK divergences](../seeed-sticky-hardware/resources/not-yet-confirmed.md#nyk-divergences).
 
 ## How to read this skill
 
@@ -112,8 +114,8 @@ A device may be attached for unrelated reasons; ignore it.
 | --- | --- |
 | `crates/*` | Default-members. Host-testable, `no_std` / format crates |
 | `host/sticky-host/` | Host library (`publish = true`, not crates.io yet). Live methods take the UART lock; callers pass `Layout`. Sticky remote-debug desk (UART PIN, allowlist, PNG); wraps the generic broker |
-| `host/remote-debug-host/` | Generic BLE central (`publish = false`; git dep). No clap, no UART, no Sticky pins. Linux uses `bluer` |
-| `host/remote-debug-broker/` | ConnectRPC owner (`publish = false`; git dep). Holds 0..N `Session`s by advertise name. `SpawnSpec` exe + argv; no clap, no UART |
+| `host/remote-debug-host/` | Workspace BLE central. On Linux it uses BlueZ Connect through `bluer`. `sticky-host` owns the UART path |
+| `host/remote-debug-broker/` | Workspace ConnectRPC owner for GATT sessions keyed by advertise name. Clients discover the loopback endpoint in `remote-debug.connect`. The host tools provide `SpawnSpec` |
 | `protos/` | Shared IDL + `buf lint`. Committed gen; `REGEN_PROTO=1` rewrites |
 | `xtask/` | Clap front-end at the repo root (`cargo xtask`, `publish = false`). `remote-debug --mcp` is this subtree only |
 | `developer-data/` | Gitignored private / personalized files. Sealed per-unit originals under `developer-data/backups/`; learn-uart YAML under `uart-inspection-records/<serial>/`; confirm reports under `confirm-records/<serial>/`; remote-debug allowlist and snapshot planes under `remote-debug/`. Private scratch notes stay here too. Not in git |

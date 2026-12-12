@@ -47,8 +47,10 @@ UART lock: [xtask.md](xtask.md).
 `sticky-host` talks to the chip through the **`espflash` library** (what
 `cargo-espflash` wraps). `cargo xtask` is clap over that crate. Do not run
 the `espflash` / `cargo espflash` / `esptool` CLIs against the board when
-xtask covers the job. Never `espflash flash` (it installs a default
-bootloader and table). Never `erase-flash`.
+xtask covers the job. See the [reset divergence](../../seeed-sticky-hardware/resources/not-yet-confirmed.md#nyk-espflash-download-reset)
+for the unreleased change to software download-mode reset. For custom firmware,
+`flash-app` writes the snapshot-bound `app0` and preserves the factory
+bootloader, partition table, and NVS.
 
 Three different resets, confirmed on the CH343 UART:
 
@@ -74,7 +76,7 @@ espup install
 
 `espup` provides the Xtensa compiler. `espflash` is for **host-only**
 `save-image` (no port), which `cargo xtask build-fw` invokes. This
-repository does not use [`cargo-espflash`](https://crates.io/crates/cargo-espflash)
+repository does not use [`cargo-espflash`](https://github.com/esp-rs/espflash/tree/main/cargo-espflash)
 to write flash. Do not use `probe-rs` on this connector.
 
 The host user needs `dialout` (or equivalent). This repository has no Cargo

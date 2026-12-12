@@ -14,6 +14,9 @@ members, not default-members).
 2. **No e-paper waveform may be invented.** The Sticky's confirmed path is
    panel **OTP** sequences (no MCU `0x32` write). Do not add a default
    105-byte LUT without recorded provenance and a compatible license.
+   Identify the fitted controller before using the SSD1677 path. The
+   [SSD2677 qualification](.agents/skills/seeed-sticky-hardware/resources/not-yet-confirmed.md#nyk-ssd2677-panel)
+   tracks Seeed's updated module.
 3. **Fuel gauge writes stay off.** Reads are safe; unseal, `CFGUPDATE`, and
    Full Charge Capacity writes are not, and the OTP is one-time.
 4. **Latch power first, release deliberately.** GPIO45 then GPIO46 high before
@@ -368,10 +371,9 @@ Two skills:
 
 - [seeed-sticky-hardware](.agents/skills/seeed-sticky-hardware/SKILL.md) —
   board contract (pins, rails, datasheets, observed silicon, source
-  precedence). The skill user weighs conflicts. Official Seeed C++ for
-  this board is the `Sticky_dashboard_demo` / `Sticky_peripheral_demo`
-  CDN zips and the three ESP-IDF guides. Use them for wiring intent and
-  ordering. Electrical behavior requires measurements.
+  precedence). The skill user weighs conflicts. Seeed's Git examples and
+  archived ESP-IDF demos describe wiring intent and sequencing. Electrical
+  behavior requires measurements.
   [Source catalog](.agents/skills/seeed-sticky-hardware/references/catalog.md)
 - [sticky-rs](.agents/skills/sticky-rs/SKILL.md) — this repository’s host
   tools (`cargo xtask` / `sticky-host`), crate layout, and Rust firmware

@@ -8,8 +8,8 @@
 | `crates/embedded-storage-volume/` | Reusable no_std partition views, littlefs/FAT adapters, commit policy, completion receipts and bounded package validation. Optional SD SPI adapter; caller owns devices and scheduling |
 | `host/` | Default-members. Host libraries and future host CLIs (not `xtask`) |
 | `host/sticky-host/` | Host library (`publish = true`, not crates.io yet). Detect, factory backup / confirm / restore, `build-fw`, `flash-app`, learn-uart, monitor, remote-debug UART PIN / allowlist / page-space PNG and correlated storage controls. Wraps the generic broker with xtask `remote-debug serve` argv and the Sticky flock dir. Callers pass `Layout`; live methods take the UART lock |
-| `host/remote-debug-host/` | Generic BLE central (`publish = false`; git dep). No clap, no UART, no Sticky pins. Linux uses `bluer` (Connect, not Pair) |
-| `host/remote-debug-broker/` | ConnectRPC owner (`publish = false`; git dep). Holds 0..N GATT `Session`s keyed by advertise name. Loopback HTTP + `remote-debug.connect` endpoint file. `serve_with` + `SpawnSpec` (exe + argv). No clap, no UART, no Seeed crate |
+| `host/remote-debug-host/` | Workspace BLE central. On Linux it uses BlueZ Connect through `bluer`. `sticky-host` owns the UART path |
+| `host/remote-debug-broker/` | Workspace ConnectRPC owner for GATT sessions keyed by advertise name. Clients discover the loopback endpoint in `remote-debug.connect`. The host tools provide `SpawnSpec` |
 | `protos/` | Shared IDL (`sticky.remote.shared.v1`, GATT `Envelope`, ConnectRPC control). `buf lint` STANDARD+COMMENTS. Generated trees are committed; `REGEN_PROTO=1` rewrites |
 | `xtask/` | Clap front-end at the repo root (`cargo xtask`). Maps flags to `sticky-host`; `repo_root()` is the parent of this package. `remote-debug --mcp` is an rmcp subtree, not the full CLI |
 | `developer-data/` | Gitignored private / personalized files. Sealed dumps under `developer-data/backups/` (`original/<serial>/`, `captures/<unit-id>/<slug>/`). Learn-uart YAML under `uart-inspection-records/<serial>/`. Confirm reports under `confirm-records/<serial>/`. Remote-debug allowlist and snapshot planes under `remote-debug/`. Private scratch notes stay here too. Not in git. Leftover repo-root `backups/` is also ignored; do not use it |
@@ -67,9 +67,9 @@ pins, latch, rails, transforms, and typed spaces
   restore never become MCP tools. Keep `--help` tidy: one-line `about`,
   paragraph `long_about` (blank lines; clap wraps each), no Cargo.toml
   essay, `hide_env_values` on `ESPFLASH_PORT`. Device I/O lives in
-  `sticky-host` via the [`espflash`](https://crates.io/crates/espflash)
+  `sticky-host` via the [`espflash`](https://docs.rs/espflash/)
   **library** (`default-features = false`, `serialport`);
-  [`cargo-espflash`](https://crates.io/crates/cargo-espflash) is a
+  [`cargo-espflash`](https://github.com/esp-rs/espflash/tree/main/cargo-espflash) is a
   binary-only Cargo plugin wrapping that crate. Do not enable
   espflash's `cli` feature. Live
   `sticky-host` methods take [`uart_lock::try_acquire`](xtask.md#uart-session-lock-shared)

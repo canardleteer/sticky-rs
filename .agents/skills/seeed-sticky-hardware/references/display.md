@@ -1,4 +1,16 @@
-# Display (SSD1677, 800×480, 4-gray)
+# Display (800×480, four levels)
+
+## Panel variants
+
+Seeed lists the SSD2677 as a module change for Sticky SKU `100056818`.
+The official panel component identifies the controller before choosing the
+driver. Its SSD2677 path uses active-low BUSY. The current Rust task uses
+SSD1677 commands and active-high BUSY. The table and bring-up below cover
+that SSD1677 path. Identify the fitted controller before applying the
+sequence to another revision.
+[Seeed change notice](https://files.seeedstudio.com/wiki/reterminal_sticky/res/PCN-100056818_reTerminal_Sticky_v1.0.pdf)
+[Seeed panel drivers](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky/tree/53b67d8536bb187f5a456912ef1a6912155e01d3/examples/esp-idf/components/seeed_epaper/driver)
+[SSD2677 qualification](../resources/not-yet-confirmed.md#nyk-ssd2677-panel)
 
 ## Panel
 
@@ -43,6 +55,7 @@ the last completed paint using the same capture for comparison and drawing.
 It forces a paint on boot and standby resume and paints Ferris before
 shutdown.
 [Seeed refresh guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
+[Target refresh comparison](../resources/not-yet-confirmed.md#nyk-target-refresh)
 [Display refresh test](../../../../firmware/embassy-debug/README.md#display-refresh-test)
 
 ## Framebuffer (logical)

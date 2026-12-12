@@ -7,7 +7,9 @@ use std::env;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use sticky_host::Error;
+use sticky_host::flash_app_impl::{read_app_image, validate_esp32s3_image};
+use sticky_host::partition_layouts::FACTORY_32MB_V1;
+use sticky_host::{build_fw, BuildFwArgs, Error, FirmwareImage};
 
 const ESP_TARGET: &str = "xtensa-esp32s3-none-elf";
 
@@ -16,8 +18,8 @@ const ESP_TOOLCHAIN_HINT: &str = "\
 need the esp toolchain (source the script `espup` printed, often \
 `$HOME/export-esp.sh`)";
 
-/// Run the full gate from the repository root. First failure wins.
-pub fn run(repo_root: &Path) -> Result<(), Error> {
+/// Run the repository gate and optionally check release firmware payloads.
+pub fn run(repo_root: &Path, release_firmware: bool) -> Result<(), Error> {
     step(repo_root, "cargo", &["fmt", "--check", "--all"])?;
 
     host_clippy_test(repo_root, &[])?;
@@ -49,6 +51,47 @@ pub fn run(repo_root: &Path) -> Result<(), Error> {
     require_on_path("cargo-audit", "cargo install cargo-audit")?;
     step(repo_root, "cargo", &["audit"])?;
 
+    if release_firmware {
+        firmware_releases(repo_root)?;
+    }
+    Ok(())
+}
+
+/// Link and measure each image before another Embassy variant replaces it.
+fn firmware_releases(repo_root: &Path) -> Result<(), Error> {
+    require_on_path("espflash", "cargo install espflash --locked")?;
+    let app0 = FACTORY_32MB_V1
+        .entries
+        .iter()
+        .find(|entry| entry.label == "app0")
+        .expect("factory layout has app0");
+    for (image, feature) in [
+        (FirmwareImage::SimpleDebug, None),
+        (FirmwareImage::EmbassyDebug, None),
+        (FirmwareImage::EmbassyDebug, Some("remote-debug")),
+        (FirmwareImage::EmbassyDebug, Some("storage-test")),
+    ] {
+        let package = image.package();
+        let variant = feature.unwrap_or("default");
+        eprintln!("==> release firmware: {package} ({variant})");
+        let output = build_fw(
+            repo_root,
+            &BuildFwArgs {
+                image,
+                features: feature.into_iter().map(str::to_owned).collect(),
+                release: true,
+            },
+        )?;
+
+        let payload = read_app_image(&output.bin, app0.size)?;
+        validate_esp32s3_image(&payload)?;
+        let used = payload.len();
+        let free = app0.size as usize - used;
+        println!(
+            "{package} ({variant}): {used} app0 bytes used, {free} free of {}",
+            app0.size
+        );
+    }
     Ok(())
 }
 

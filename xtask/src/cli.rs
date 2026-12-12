@@ -79,16 +79,14 @@ Needs the `esp` toolchain and `espflash` on PATH. Does not open a UART \
 and does not flash.";
 
 const CI_ABOUT: &str = "\
-Host-only CI gate: `cargo fmt --check --all`; host clippy and test on \
-default-members (default features, then `--all-features`), then \
-`-p ssd1677-gray4 --no-default-features`; `cargo +esp` clippy for \
-`simple-debug-fw` and `embassy-debug-fw` feature variants (including \
-`remote-debug`); then `rumdl \
-check`, `cargo machete`, and `cargo audit`.
-
-Needs the `esp` toolchain for firmware clippy. Missing extra tools print \
-`cargo install …` and fail. Does not open a UART. Do not pass `--workspace` \
-(that pulls Xtensa on host rustc).";
+Run formatting, host Clippy and tests, Xtensa firmware Clippy, Markdown \
+and protobuf lint, dependency checks, and the Cargo advisory audit. Host \
+tests include stdio MCP against a loopback broker with a fake device.\n\n\
+With --release-firmware, also link and package the default simple-debug \
+and embassy-debug images and the separate Embassy remote-debug and \
+storage-test variants. Validate each ESP32-S3 app image and report bytes \
+used and free in factory app0.\n\n\
+Needs the esp toolchain. Release packaging also needs espflash on PATH.";
 
 /// Factory-firmware operations.
 #[derive(Debug, Subcommand)]
@@ -118,14 +116,22 @@ pub enum Command {
     /// Xtensa build plus host-only `save-image`
     #[command(long_about = BUILD_FW_ABOUT)]
     BuildFw(BuildFwCliArgs),
-    /// Host-only CI gate (fmt, clippy, test, extra tools)
+    /// Run host checks and lint Xtensa firmware
     #[command(long_about = CI_ABOUT)]
-    Ci,
+    Ci(CiArgs),
     /// Read UART0 at 115200 via USB CDC
     Monitor(MonitorArgs),
     /// Live BLE remote-debug (broker owns GATT; `--mcp` is this subtree only)
     #[command(long_about = crate::remote_debug::ABOUT)]
     RemoteDebug(crate::remote_debug::RemoteDebugCli),
+}
+
+/// Options for the host-only repository gate.
+#[derive(Debug, Args)]
+pub struct CiArgs {
+    /// Also link and validate four ESP32-S3 app images against factory app0
+    #[arg(long)]
+    pub release_firmware: bool,
 }
 
 /// USB inventory (default) or UART/chip probe.
@@ -363,13 +369,13 @@ impl Cli {
     /// Run against the repo's `developer-data/backups/` using the in-process `espflash` library.
     pub fn run(self) -> Result<(), Error> {
         let repo = repo_root();
-        if matches!(self.command, Command::Ci) {
-            return crate::ci::run(&repo);
+        if let Command::Ci(args) = &self.command {
+            return crate::ci::run(&repo, args.release_firmware);
         }
         refuse_if_legacy_backups_at_repo_root(&repo)?;
         let layout = Layout::from_repo_root(repo.clone());
         match self.command {
-            Command::Ci => crate::ci::run(&repo),
+            Command::Ci(_) => unreachable!("CI does not read backups"),
             Command::DetectConnected(args) => {
                 detect_connected(args.probe, args.port, args.all_devices)
             }
@@ -806,10 +812,14 @@ mod tests {
     fn ci_parses() {
         use clap::Parser;
 
-        let cli = Cli::try_parse_from(["xtask", "ci"]).expect("ci");
-        match cli.command {
-            super::Command::Ci => {}
-            other => panic!("expected Ci, got {other:?}"),
+        for (argv, expected) in [
+            (&["xtask", "ci"][..], false),
+            (&["xtask", "ci", "--release-firmware"][..], true),
+        ] {
+            match Cli::try_parse_from(argv).expect("ci").command {
+                super::Command::Ci(args) => assert_eq!(args.release_firmware, expected),
+                other => panic!("expected Ci, got {other:?}"),
+            }
         }
     }
 

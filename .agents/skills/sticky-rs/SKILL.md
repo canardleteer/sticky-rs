@@ -34,6 +34,9 @@ Host and firmware manifests inherit Rust 1.100 MSRV. Xtensa uses ESP Rust
 [references/rust.md](references/rust.md) and
 [crate verdicts](../../../docs/CRATES.md).
 
+Use `cargo xtask ci --release-firmware` to run the gate and validate the
+four linked ESP32-S3 app payloads against factory `app0`.
+
 ## How to read this skill
 
 1. **xtask** — [references/xtask.md](references/xtask.md). Command catalog,

@@ -5,17 +5,32 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   ci:
     name: cargo xtask ci
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Lint GitHub Actions workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive=actionlint_1.7.12_linux_amd64.tar.gz
+          cd "$RUNNER_TEMP"
+          gh release download v1.7.12 --repo rhysd/actionlint --pattern "$archive"
+          printf '%s  %s\n' 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$archive" \
+            | sha256sum --check
+          tar -xzf "$archive" actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint"
 
       - name: Install native dependencies
         run: |
@@ -42,5 +57,24 @@ jobs:
         with:
           tool: cargo-audit@0.22.1,cargo-machete@0.9.2,rumdl@0.3.3
 
+      - name: Install the firmware image packer
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive=espflash-x86_64-unknown-linux-gnu.zip
+          cd "$RUNNER_TEMP"
+          gh release download v4.7.0 --repo esp-rs/espflash --pattern "$archive"
+          printf '%s  %s\n' 8ab3bafeb212ccb1d7a9c422936b9bc86f8b00fe2731053ed8ab875c8d2f0c4d "$archive" \
+            | sha256sum --check
+          unzip "$archive" espflash
+          chmod +x espflash
+          printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
       - name: Run repository CI gate
+        if: github.event_name == 'pull_request'
         run: cargo run --locked -p xtask -- ci
+
+      - name: Run repository CI gate with firmware release sizes
+        if: github.event_name != 'pull_request'
+        run: cargo run --locked -p xtask -- ci --release-firmware

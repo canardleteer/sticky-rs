@@ -63,8 +63,9 @@ shape, with host-only image fields for snapshots.
 2. **Capture a frame.** Call `get-snapshot` and open `png`. The image is in
    page space. `pageWidth` and `pageHeight` are 480×800 for portrait holds
    (`hold` 0 or 1) and 800×480 for landscape holds (`hold` 2 or 3). The
-   sibling `.bw` and `.red` files contain the packed SSD1677 planes. The
-   red plane is used as gray4 plane 1.
+   sibling `.bw` file contains the packed first SSD1677 plane. Targets and
+   Shapes use single-plane snapshots. Gray4 snapshots also write the second
+   plane to `.red`.
 3. **Send an input.** Acknowledge the snapshot. Send a product key or a tap.
    For coordinates taken from the PNG, use `page: true`. Wait for the next
    compose before requesting another frame. `status` caches `scene`, `hold`,

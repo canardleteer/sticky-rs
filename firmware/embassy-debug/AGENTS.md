@@ -59,9 +59,11 @@ Live-ask, never-erase, and flash I/O: root
   Do not OR both.
   Legend is a document (keys, sleep / standby / power, OTP), not
   72×72 nub boxes.
-  OTP gray4 splash / legend / tones / pair / Wi-Fi / targets /
-  Ferris-off;
-  OTP 1-bit shapes. No `0x32` LUT, no Lotus `0x21`.
+  Splash, legend, tones, pair, Wi-Fi, and Ferris-off use OTP gray4.
+  Shapes use monochrome full. Targets use monochrome full on entry,
+  hold changes, resume, and recovery. Between full paints, up to 20
+  successful partial updates send the previous and next complete frames.
+  The SSD1677 uses the archived Seeed OTP sequences.
   Default clock is board `SPI_MAX_HZ` (10 MHz). `--features spi20`
   clocks the panel at 20 MHz; UART prints `spi=20000000`.
   Do not combine `spi20` with `mic` or `radio` (`compile_error!`).

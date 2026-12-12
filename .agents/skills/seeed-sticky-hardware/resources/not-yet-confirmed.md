@@ -41,7 +41,7 @@ a second status column.
 | [nyc-charge-stat](#nyc-charge-stat) | Charge-to-done and gauge current scale | [power-and-sleep.md](../references/power-and-sleep.md) |
 | [nyc-gpio7-edge](#nyc-gpio7-edge) | GPIO7 edges with IMU or gauge armed | [sensors.md](../references/sensors.md) |
 | [nyk-ssd2677-panel](#nyk-ssd2677-panel) | Qualify the updated controller on Sticky SKU `100056818` | [Display](../references/display.md) |
-| [nyk-target-refresh](#nyk-target-refresh) | Compare the Targets gray4 paint with a monochrome partial update | [Display](../references/display.md) |
+| [nyk-target-refresh](#nyk-target-refresh) | Verify Targets monochrome partial updates on an SSD1677 Sticky | [Display](../references/display.md) |
 | [nyk-shared-spi](#nyk-shared-spi) | Compare mounted-card arbitration with Seeed's unmount-before-paint policy | [Storage](../../../../docs/storage.md) |
 | [nyk-deep-sleep](#nyk-deep-sleep) | Compare the panel rail and wake key in deep sleep | [Power and sleep](../references/power-and-sleep.md) |
 | [nyk-rtc-initialization](#nyk-rtc-initialization) | Handle RTC integrity after battery loss | [Sensors](../references/sensors.md) |
@@ -259,28 +259,32 @@ SSD2677 driver uses that temperature to select the OTP waveform.
 [Seeed change notice](https://files.seeedstudio.com/wiki/reterminal_sticky/res/PCN-100056818_reTerminal_Sticky_v1.0.pdf)
 [Current Seeed ESP-IDF guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-basics/)
 
-Identify the panel revision from its markings or from the vendor example's
-controller identification path before choosing an image. On a confirmed
-SSD2677 unit, compare reset and BUSY polarity with the SSD2677 datasheet and
-Seeed driver. Verify orientation, grayscale packing, the temperature
-source, and BUSY completion through wake and sleep. Use the panel's
-documented OTP path. Keep per-unit evidence with the matching snapshot.
+A contributor with an SSD2677-equipped Sticky needs to write and run the
+qualification test. Confirm the panel revision from its markings or Seeed's
+controller detection before choosing an image. Compare reset and BUSY
+polarity with the SSD2677 datasheet and Seeed driver. Use the panel's
+documented OTP path. Verify orientation, grayscale packing, the temperature
+source, and BUSY completion through wake and sleep. Keep per-unit evidence
+with the matching snapshot.
 [Solomon SSD2677 datasheet, Waveshare copy](https://files.waveshare.com/wiki/common/SSD2677_1.0.pdf)
 
 ### nyk-target-refresh
 
-Embassy debug paints the target card in full-screen gray4, including the
-shade on the disk ring. One completed BUSY pulse can include a visible
-black phase. Seeed's dashboard uses monochrome partial refresh for small
-black-and-white changes. ESPHome's Sticky gray4 model also offers an opt-in
-monochrome partial update that clears gray levels until a full refresh.
+Targets uses full monochrome to establish a frame, then sends the old
+and new frames for OTP partial updates while the hold stays fixed. The Rust
+path uses `0xFF` from Seeed's archived SSD1677 driver. The current dashboard
+uses `0xFC` when the panel is awake and `0xFF` after standby. It also writes
+`0x21` for partial refresh.
 [Seeed display guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
-[ESPHome ePaper SPI](https://esphome.io/components/display/epaper_spi/#four-level-grayscale-reterminal-sticky)
+[Current SSD1677 driver](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky/blob/53b67d8536bb187f5a456912ef1a6912155e01d3/examples/esp-idf/components/seeed_epaper/driver/ssd1677.c#L175-L202)
 
-Compare the current touch walk with an all-monochrome target card using
-verified OTP sequences on an identified SSD1677 unit. Check the visible
-flash, BUSY completion, residual marks after repeated loops, and all four
-holds before selecting a different refresh policy.
+On a first-generation physical Sticky held steady, the first disk taps
+advanced the mark without a full-screen black flash. Verify the complete
+dot and slide walk in all four holds, including visible corner hits. Run
+three loops at a fixed hold to cross the full refresh after 20 partial
+updates and check for residual marks. Check entry from gray4 and standby
+resume for a clean first frame. If tracing, verify one activation and one
+completed BUSY pulse per accepted mark.
 
 ### nyk-shared-spi
 

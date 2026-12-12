@@ -777,7 +777,7 @@ pub const REMOTE_DEBUG_CONTROL_SERVICE_SHUTDOWN_SPEC: ::connectrpc::Spec = ::con
 /// [`PreEncoded`](::connectrpc::PreEncoded) — see its `# Streaming
 /// example` doc.
 #[allow(clippy::type_complexity)]
-pub trait RemoteDebugControlService: Send + Sync + 'static {
+pub trait RemoteDebugControlService: ::std::marker::Send + ::std::marker::Sync + 'static {
     /// Submit one storage operation on the paired device.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -798,9 +798,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::StorageResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Start pair on `target`. Returns pairing immediately. Poll Status.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -821,9 +821,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::ConnectResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Session meter for one advertise name.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -844,9 +844,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::StatusResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Drain queued Target / Scene LogLine copies (never a PIN or MAC).
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -867,9 +867,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::GetLogsResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Every target the owner currently tracks.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -890,9 +890,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::ListTargetsResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Synthetic tap or slide on a connected target.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -913,9 +913,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::InjectTouchResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Synthetic product-key edge on a connected target.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -936,9 +936,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::InjectButtonResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Arm LAST DRAW and return packed planes (caller writes files).
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -959,9 +959,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::GetSnapshotResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Release the armed snapshot nonce.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -982,9 +982,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::SnapshotAckResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Operator abort (no nonce).
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -1005,9 +1005,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::SnapshotClearResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Software-reset the embedded MCU (not this host).
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -1028,9 +1028,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::RebootResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Drop GATT for one advertise name. Owner keeps listening.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -1051,9 +1051,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::DisconnectResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
     /// Stop the owner process after dropping every session.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
@@ -1074,9 +1074,9 @@ pub trait RemoteDebugControlService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::sticky::remote::control::v1::ShutdownResponse,
-            > + Send + use<'a, Self>,
+            > + ::std::marker::Send + use<'a, Self>,
         >,
-    > + Send;
+    > + ::std::marker::Send;
 }
 /// Extension trait for registering a service implementation with a Router.
 ///
@@ -1527,7 +1527,7 @@ impl<T: RemoteDebugControlService> RemoteDebugControlServiceServer<T> {
         Self { inner }
     }
 }
-impl<T> Clone for RemoteDebugControlServiceServer<T> {
+impl<T> ::std::clone::Clone for RemoteDebugControlServiceServer<T> {
     fn clone(&self) -> Self {
         Self {
             inner: ::std::sync::Arc::clone(&self.inner),
@@ -1540,89 +1540,89 @@ for RemoteDebugControlServiceServer<T> {
     fn lookup(
         &self,
         path: &str,
-    ) -> Option<::connectrpc::dispatcher::codegen::MethodDescriptor> {
+    ) -> ::std::option::Option<::connectrpc::dispatcher::codegen::MethodDescriptor> {
         let method = path
             .strip_prefix("sticky.remote.control.v1.RemoteDebugControlService/")?;
         match method {
             "Storage" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_STORAGE_SPEC),
                 )
             }
             "Connect" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_CONNECT_SPEC),
                 )
             }
             "Status" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_STATUS_SPEC),
                 )
             }
             "GetLogs" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_GET_LOGS_SPEC),
                 )
             }
             "ListTargets" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_LIST_TARGETS_SPEC),
                 )
             }
             "InjectTouch" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_INJECT_TOUCH_SPEC),
                 )
             }
             "InjectButton" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_INJECT_BUTTON_SPEC),
                 )
             }
             "GetSnapshot" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_GET_SNAPSHOT_SPEC),
                 )
             }
             "SnapshotAck" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_SNAPSHOT_ACK_SPEC),
                 )
             }
             "SnapshotClear" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_SNAPSHOT_CLEAR_SPEC),
                 )
             }
             "Reboot" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_REBOOT_SPEC),
                 )
             }
             "Disconnect" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_DISCONNECT_SPEC),
                 )
             }
             "Shutdown" => {
-                Some(
+                ::std::option::Option::Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(REMOTE_DEBUG_CONTROL_SERVICE_SHUTDOWN_SPEC),
                 )
             }
-            _ => None,
+            _ => ::std::option::Option::None,
         }
     }
     fn call_unary(
@@ -1632,7 +1632,7 @@ for RemoteDebugControlServiceServer<T> {
         request: ::connectrpc::Payload,
         format: ::connectrpc::CodecFormat,
     ) -> ::connectrpc::dispatcher::codegen::UnaryResult {
-        let Some(method) = path
+        let ::std::option::Option::Some(method) = path
             .strip_prefix("sticky.remote.control.v1.RemoteDebugControlService/") else {
             return ::connectrpc::dispatcher::codegen::unimplemented_unary(path);
         };
@@ -1640,7 +1640,7 @@ for RemoteDebugControlServiceServer<T> {
         match method {
             "Storage" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::StorageRequest,
                     >(request.encoded()?, format)?;
@@ -1662,7 +1662,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "Connect" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::ConnectRequest,
                     >(request.encoded()?, format)?;
@@ -1684,7 +1684,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "Status" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::StatusRequest,
                     >(request.encoded()?, format)?;
@@ -1706,7 +1706,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "GetLogs" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::GetLogsRequest,
                     >(request.encoded()?, format)?;
@@ -1728,7 +1728,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "ListTargets" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::ListTargetsRequest,
                     >(request.encoded()?, format)?;
@@ -1750,7 +1750,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "InjectTouch" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::InjectTouchRequest,
                     >(request.encoded()?, format)?;
@@ -1772,7 +1772,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "InjectButton" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::InjectButtonRequest,
                     >(request.encoded()?, format)?;
@@ -1794,7 +1794,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "GetSnapshot" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::GetSnapshotRequest,
                     >(request.encoded()?, format)?;
@@ -1816,7 +1816,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "SnapshotAck" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::SnapshotAckRequest,
                     >(request.encoded()?, format)?;
@@ -1838,7 +1838,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "SnapshotClear" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::SnapshotClearRequest,
                     >(request.encoded()?, format)?;
@@ -1860,7 +1860,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "Reboot" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::RebootRequest,
                     >(request.encoded()?, format)?;
@@ -1882,7 +1882,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "Disconnect" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::DisconnectRequest,
                     >(request.encoded()?, format)?;
@@ -1904,7 +1904,7 @@ for RemoteDebugControlServiceServer<T> {
             }
             "Shutdown" => {
                 let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
+                ::std::boxed::Box::pin(async move {
                     let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
                         crate::proto::sticky::remote::control::v1::ShutdownRequest,
                     >(request.encoded()?, format)?;
@@ -1934,7 +1934,7 @@ for RemoteDebugControlServiceServer<T> {
         request: ::buffa::bytes::Bytes,
         format: ::connectrpc::CodecFormat,
     ) -> ::connectrpc::dispatcher::codegen::StreamingResult {
-        let Some(method) = path
+        let ::std::option::Option::Some(method) = path
             .strip_prefix("sticky.remote.control.v1.RemoteDebugControlService/") else {
             return ::connectrpc::dispatcher::codegen::unimplemented_streaming(path);
         };
@@ -1950,7 +1950,7 @@ for RemoteDebugControlServiceServer<T> {
         requests: ::connectrpc::dispatcher::codegen::RequestStream,
         format: ::connectrpc::CodecFormat,
     ) -> ::connectrpc::dispatcher::codegen::UnaryResult {
-        let Some(method) = path
+        let ::std::option::Option::Some(method) = path
             .strip_prefix("sticky.remote.control.v1.RemoteDebugControlService/") else {
             return ::connectrpc::dispatcher::codegen::unimplemented_unary(path);
         };
@@ -1966,7 +1966,7 @@ for RemoteDebugControlServiceServer<T> {
         requests: ::connectrpc::dispatcher::codegen::RequestStream,
         format: ::connectrpc::CodecFormat,
     ) -> ::connectrpc::dispatcher::codegen::StreamingResult {
-        let Some(method) = path
+        let ::std::option::Option::Some(method) = path
             .strip_prefix("sticky.remote.control.v1.RemoteDebugControlService/") else {
             return ::connectrpc::dispatcher::codegen::unimplemented_streaming(path);
         };
@@ -1978,10 +1978,14 @@ for RemoteDebugControlServiceServer<T> {
 }
 /// Client for this service.
 ///
-/// Generic over `T: ClientTransport`. For **gRPC** (HTTP/2), use
-/// `Http2Connection` — it has honest `poll_ready` and composes with
-/// `tower::balance` for multi-connection load balancing. For **Connect
-/// over HTTP/1.1** (or unknown protocol), use `HttpClient`.
+/// Generic over `T: ClientTransport` whose response body error type
+/// converts into `Box<dyn std::error::Error + Send + Sync>` (both built-in
+/// transports qualify; a function generic over this client must repeat that
+/// bound as `<T::ResponseBody as connectrpc::http_body::Body>::Error:
+/// Into<Box<dyn std::error::Error + Send + Sync>>`). For
+/// **gRPC** (HTTP/2), use `Http2Connection` — it has honest `poll_ready`
+/// and composes with `tower::balance` for multi-connection load balancing.
+/// For **Connect over HTTP/1.1** (or unknown protocol), use `HttpClient`.
 ///
 /// # Example (gRPC / HTTP/2)
 ///
@@ -2041,7 +2045,11 @@ pub struct RemoteDebugControlServiceClient<T> {
 impl<T> RemoteDebugControlServiceClient<T>
 where
     T: ::connectrpc::client::ClientTransport,
-    <T::ResponseBody as ::connectrpc::http_body::Body>::Error: ::std::fmt::Display,
+    <T::ResponseBody as ::connectrpc::http_body::Body>::Error: ::std::convert::Into<
+        ::std::boxed::Box<
+            dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync,
+        >,
+    >,
 {
     /// Create a new client with the given transport and configuration.
     pub fn new(transport: T, config: ::connectrpc::client::ClientConfig) -> Self {
@@ -2059,7 +2067,7 @@ where
     pub async fn storage(
         &self,
         request: crate::proto::sticky::remote::control::v1::StorageRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::StorageResponseView<
@@ -2077,7 +2085,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::StorageRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::StorageResponseView<
@@ -2101,7 +2109,7 @@ where
     pub async fn connect(
         &self,
         request: crate::proto::sticky::remote::control::v1::ConnectRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::ConnectResponseView<
@@ -2119,7 +2127,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::ConnectRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::ConnectResponseView<
@@ -2143,7 +2151,7 @@ where
     pub async fn status(
         &self,
         request: crate::proto::sticky::remote::control::v1::StatusRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::StatusResponseView<
@@ -2161,7 +2169,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::StatusRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::StatusResponseView<
@@ -2185,7 +2193,7 @@ where
     pub async fn get_logs(
         &self,
         request: crate::proto::sticky::remote::control::v1::GetLogsRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::GetLogsResponseView<
@@ -2203,7 +2211,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::GetLogsRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::GetLogsResponseView<
@@ -2227,7 +2235,7 @@ where
     pub async fn list_targets(
         &self,
         request: crate::proto::sticky::remote::control::v1::ListTargetsRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::ListTargetsResponseView<
@@ -2248,7 +2256,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::ListTargetsRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::ListTargetsResponseView<
@@ -2272,7 +2280,7 @@ where
     pub async fn inject_touch(
         &self,
         request: crate::proto::sticky::remote::control::v1::InjectTouchRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::InjectTouchResponseView<
@@ -2293,7 +2301,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::InjectTouchRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::InjectTouchResponseView<
@@ -2317,7 +2325,7 @@ where
     pub async fn inject_button(
         &self,
         request: crate::proto::sticky::remote::control::v1::InjectButtonRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::InjectButtonResponseView<
@@ -2338,7 +2346,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::InjectButtonRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::InjectButtonResponseView<
@@ -2362,7 +2370,7 @@ where
     pub async fn get_snapshot(
         &self,
         request: crate::proto::sticky::remote::control::v1::GetSnapshotRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::GetSnapshotResponseView<
@@ -2383,7 +2391,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::GetSnapshotRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::GetSnapshotResponseView<
@@ -2407,7 +2415,7 @@ where
     pub async fn snapshot_ack(
         &self,
         request: crate::proto::sticky::remote::control::v1::SnapshotAckRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::SnapshotAckResponseView<
@@ -2428,7 +2436,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::SnapshotAckRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::SnapshotAckResponseView<
@@ -2452,7 +2460,7 @@ where
     pub async fn snapshot_clear(
         &self,
         request: crate::proto::sticky::remote::control::v1::SnapshotClearRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::SnapshotClearResponseView<
@@ -2473,7 +2481,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::SnapshotClearRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::SnapshotClearResponseView<
@@ -2497,7 +2505,7 @@ where
     pub async fn reboot(
         &self,
         request: crate::proto::sticky::remote::control::v1::RebootRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::RebootResponseView<
@@ -2515,7 +2523,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::RebootRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::RebootResponseView<
@@ -2539,7 +2547,7 @@ where
     pub async fn disconnect(
         &self,
         request: crate::proto::sticky::remote::control::v1::DisconnectRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::DisconnectResponseView<
@@ -2560,7 +2568,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::DisconnectRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::DisconnectResponseView<
@@ -2584,7 +2592,7 @@ where
     pub async fn shutdown(
         &self,
         request: crate::proto::sticky::remote::control::v1::ShutdownRequest,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::ShutdownResponseView<
@@ -2602,7 +2610,7 @@ where
         &self,
         request: crate::proto::sticky::remote::control::v1::ShutdownRequest,
         options: ::connectrpc::client::CallOptions,
-    ) -> Result<
+    ) -> ::std::result::Result<
         ::connectrpc::client::UnaryResponse<
             ::buffa::view::OwnedView<
                 crate::proto::sticky::remote::control::v1::__buffa::view::ShutdownResponseView<

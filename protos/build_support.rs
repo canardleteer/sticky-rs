@@ -2,7 +2,8 @@
 // Locates official buf via buf-tools and local protoc plugins
 // under target/proto-plugins (installed on first regen).
 
-use std::ffi::{OsStr, OsString};
+use std::env;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -15,10 +16,9 @@ pub fn workspace_root(manifest_dir: &Path) -> PathBuf {
         .expect("workspace root with protos/buf.yaml")
 }
 
-/// Install missing local plugins into `target/proto-plugins`.
-pub fn ensure_plugin_bin_dir(root: &Path) -> PathBuf {
-    let dest = root.join("target").join("proto-plugins");
-    let bin = dest.join("bin");
+/// Install missing plugins into `target/proto-plugins/<crate>/<version>/bin`.
+fn ensure_plugin_bin_dirs(root: &Path) -> Vec<PathBuf> {
+    let cache = root.join("target").join("proto-plugins");
     let plugins: &[(&str, &str, &str)] = &[
         ("protoc-gen-buffa", "protoc-gen-buffa", "0.9.2"),
         (
@@ -26,39 +26,30 @@ pub fn ensure_plugin_bin_dir(root: &Path) -> PathBuf {
             "protoc-gen-buffa-packaging",
             "0.9.2",
         ),
-        ("protoc-gen-connect-rust", "connectrpc-codegen", "0.9.0"),
+        ("protoc-gen-connect-rust", "connectrpc-codegen", "0.10.0"),
     ];
-    for (exe, crate_name, version) in plugins {
-        let path = bin.join(exe);
-        if path.is_file() {
-            continue;
+    let mut bins = Vec::with_capacity(plugins.len());
+    for &(exe, crate_name, version) in plugins {
+        let dest = cache.join(crate_name).join(version);
+        let bin = dest.join("bin");
+        let path = bin.join(format!("{exe}{}", env::consts::EXE_SUFFIX));
+        if !path.is_file() {
+            let status = Command::new(env!("CARGO"))
+                .args(["install", "--locked", "--root"])
+                .arg(&dest)
+                .arg("--version")
+                .arg(version)
+                .arg(crate_name)
+                .status()
+                .unwrap_or_else(|error| panic!("cargo install {crate_name}: {error}"));
+            assert!(
+                status.success(),
+                "cargo install {crate_name} {version} failed"
+            );
         }
-        let status = Command::new(env!("CARGO"))
-            .args([
-                "install",
-                "--locked",
-                "--root",
-            ])
-            .arg(&dest)
-            .args(["--version", version, crate_name])
-            .status()
-            .unwrap_or_else(|error| panic!("cargo install {crate_name}: {error}"));
-        assert!(
-            status.success(),
-            "cargo install {crate_name} {version} failed"
-        );
+        bins.push(bin);
     }
-    bin
-}
-
-/// `dir` first, then the existing `PATH`.
-pub fn prepend_path(dir: &Path) -> OsString {
-    let mut path = dir.as_os_str().to_os_string();
-    if let Some(rest) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(rest);
-    }
-    path
+    bins
 }
 
 /// Run `buf generate --template protos/buf.gen.<kind>.yaml` from the workspace root.
@@ -67,15 +58,16 @@ pub fn prepend_path(dir: &Path) -> OsString {
 /// `kind` is `wire` or `broker`.
 pub fn buf_generate(root: &Path, kind: &str) {
     let buf = buf_tools::buf_bin_path();
-    let plugins = ensure_plugin_bin_dir(root);
-    let template = root
-        .join("protos")
-        .join(format!("buf.gen.{kind}.yaml"));
+    let plugins = ensure_plugin_bin_dirs(root);
+    let path = env::var_os("PATH").unwrap_or_default();
+    let path = env::join_paths(plugins.into_iter().chain(env::split_paths(&path)))
+        .expect("PATH with versioned protoc plugins");
+    let template = root.join("protos").join(format!("buf.gen.{kind}.yaml"));
     let mut cmd = Command::new(&buf);
     cmd.args(["generate", "--template"]);
     cmd.arg(&template);
     cmd.current_dir(root.join("protos"));
-    cmd.env("PATH", prepend_path(&plugins));
+    cmd.env("PATH", path);
     let status = cmd
         .status()
         .unwrap_or_else(|error| panic!("buf generate: {error}"));

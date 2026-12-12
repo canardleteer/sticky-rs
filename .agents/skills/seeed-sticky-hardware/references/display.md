@@ -37,6 +37,17 @@ are on a physical unit (embassy-debug `--features sd`); see
 
 Drive `EPD_EN` from GPIO, not as an afterthought of the controller driver.
 
+## Refresh verification
+
+A full-screen gray4 update can flash black within one activation. Count
+master activations and completed BUSY pulses to tell that phase from a
+second refresh. Embassy debug compares the requested card and hold with
+the last completed paint using the same capture for comparison and drawing.
+It forces a paint on boot and standby resume and paints Ferris before
+shutdown.
+[Seeed refresh guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
+[Display refresh test](../../../../firmware/embassy-debug/README.md#display-refresh-test)
+
 ## Framebuffer (logical)
 
 Logical canvas is 800×480, origin top-left, independent of FPC mount.

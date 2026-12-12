@@ -1,8 +1,8 @@
-//! UART event lines for the Sticky embassy-debug image.
+//! Host-testable event formats and display bookkeeping for Sticky Embassy debug.
 //!
-//! The firmware owns buses, pins, and the Embassy tasks. This crate owns the
-//! **strings** it prints so the log contract can be tested on the host:
-//! timestamped button, touch, GT911 status, IMU, mic-energy, PCM-dump,
+//! The firmware runs the Embassy tasks and controls the hardware. This crate tracks
+//! completed display views and formats timestamped button, touch, GT911 status,
+//! IMU, mic-energy, PCM-dump,
 //! radio-scan, BLE pair-card, Wi-Fi survey / SoftAP, touch-validation,
 //! read-only SD identify, and charge-sit lines,
 //! and no factory serial / USB serial / MAC / card product-serial fields.
@@ -110,9 +110,11 @@ pub const GIT_CAPACITY: usize = 80;
 pub const LATCHED_CAPACITY: usize = 32;
 
 mod idle;
+mod painted;
 mod target;
 
 pub use idle::IdleListen;
+pub use painted::PaintedView;
 pub use target::{
     dist_px, dot_hit, format_target, next_target_id, slide_axis_value, slide_complete,
     slide_on_line, slide_page_len, target_mark, TargetKind, TargetLine, TargetMark, TargetVerb,

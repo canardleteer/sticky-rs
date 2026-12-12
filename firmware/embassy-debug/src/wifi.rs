@@ -20,7 +20,7 @@
 //!   [`embassy_debug::AP_IP_STR`]. JSON is device/scene/wifi counts —
 //!   no gauge, no lamp, no PaperMono fields.
 //! - **Leave drops the count.** Keep one event subscriber for the
-//!   SoftAP session; emit the **new** `clients=` and [`bump_view`]
+//!   SoftAP session; emit the new `clients=` and [`request_paint`]
 //!   so gray4 repaints. A USB STA that does not deauth waits the
 //!   SoftAP idle timeout (10 s).
 //!
@@ -141,7 +141,7 @@ impl SurveyApEntry {
     }
 }
 
-/// Histogram + top four APs from the last completed survey.
+/// Visible counts and top four APs from the last completed survey.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WifiSurveyData {
     /// APs the scan returned.
@@ -152,17 +152,15 @@ pub struct WifiSurveyData {
     pub ch6_count: u16,
     /// Channel 11 count.
     pub ch11_count: u16,
-    /// Every other 1..=13 channel.
-    pub other_count: u16,
     /// Strongest four by RSSI. Glass only.
     pub top_aps: [Option<SurveyApEntry>; 4],
 }
 
-/// Live SoftAP numbers for the hotspot card.
+/// Button label and live counters for the hotspot card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WifiApStatus {
-    /// Beaconing.
-    pub active: bool,
+    /// Show STOP while the hotspot is starting or beaconing.
+    pub show_stop: bool,
     /// Associated stations (count only).
     pub clients: u16,
     /// `GET /` count this session.
@@ -171,8 +169,6 @@ pub struct WifiApStatus {
 
 /// 0=Idle, 1=SurveyScanning, 2=SurveyComplete, 3=Hotspot.
 static WIFI_MODE: AtomicU8 = AtomicU8::new(0);
-/// Bumped on every mode / client / HTTP change so the panel can repaint.
-static WIFI_STATE_REV: AtomicU32 = AtomicU32::new(0);
 /// Wake the display task.
 pub static WIFI_VIEW: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// Gate DHCP/HTTP work from the Wi-Fi owner; starts false before AP setup.
@@ -213,23 +209,17 @@ pub fn wifi_mode() -> WifiMode {
     }
 }
 
-/// Revision the display task samples to decide a same-card repaint.
-#[must_use]
-pub fn state_rev() -> u32 {
-    WIFI_STATE_REV.load(Ordering::Acquire)
-}
-
 /// Last completed survey, if any.
 #[must_use]
 pub fn survey_data() -> Option<WifiSurveyData> {
     SURVEY_DATA.lock(|cell| *cell.borrow())
 }
 
-/// SoftAP counters for the hotspot card.
+/// Capture the SoftAP button label and counters for the hotspot card.
 #[must_use]
 pub fn ap_status() -> WifiApStatus {
     WifiApStatus {
-        active: HOTSPOT_ACTIVE.load(Ordering::Acquire),
+        show_stop: wifi_mode() == WifiMode::Hotspot || HOTSPOT_ACTIVE.load(Ordering::Acquire),
         clients: AP_CLIENTS.load(Ordering::Acquire),
         http_requests: HTTP_REQUESTS.load(Ordering::Acquire),
     }
@@ -268,13 +258,10 @@ pub fn ui_rotation() -> seeed_reterminal_sticky::display::PageRotation {
     }
 }
 
-/// Bump the revision and wake the display task for a same-card repaint.
-///
-/// Gray4 paint is slow. [`WIFI_VIEW`] is a one-slot signal: a leave
-/// during a refresh still wakes the next wait so [`ap_status`] is
-/// sampled after the current frame.
-fn bump_view() {
-    WIFI_STATE_REV.fetch_add(1, Ordering::Release);
+/// Wake the display task after publishing new Wi-Fi state. The one-slot
+/// signal keeps a wake pending while the panel is BUSY. The next paint
+/// samples the latest state, even when several updates share one wake.
+fn request_paint() {
     WIFI_VIEW.signal(());
 }
 
@@ -288,7 +275,7 @@ fn publish_ap_clients(clients: u16) {
         active: true,
         clients,
     });
-    bump_view();
+    request_paint();
 }
 
 /// Saturating decrement of [`AP_CLIENTS`]. Returns the stored value.
@@ -378,7 +365,7 @@ fn set_wifi_mode(mode: WifiMode) {
         WifiMode::Hotspot => 3,
     };
     WIFI_MODE.store(val, Ordering::Release);
-    bump_view();
+    request_paint();
 }
 
 /// Short auth token for the survey card. UART never prints this.
@@ -483,7 +470,6 @@ fn process_survey_results(aps: &[AccessPointInfo]) {
             ch1_count,
             ch6_count,
             ch11_count,
-            other_count,
             top_aps,
         });
     });
@@ -495,7 +481,7 @@ fn process_survey_results(aps: &[AccessPointInfo]) {
         ch11: ch11_count,
         other: other_count,
     });
-    bump_view();
+    request_paint();
 }
 
 /// Reconfigure the Wi-Fi interface and restore the firmware TX cap after the
@@ -518,7 +504,7 @@ async fn stop_hotspot(controller: &mut WifiController<'static>) {
             active: false,
             clients: 0,
         });
-        bump_view();
+        request_paint();
     }
 }
 
@@ -642,7 +628,7 @@ async fn http_task(stack: Stack<'static>) {
             t_ms: now_ms(),
             req: req_count,
         });
-        bump_view();
+        request_paint();
 
         let mut json_buf = [0u8; 512];
         let json_str = build_status_json(&mut json_buf, req_count);
@@ -730,7 +716,7 @@ async fn wifi_manager_task(mut controller: WifiController<'static>) {
                     active: true,
                     clients: 0,
                 });
-                bump_view();
+                request_paint();
 
                 // Hold one subscriber for the session. Recreating
                 // `wait_for_access_point_connected_event_async` drops

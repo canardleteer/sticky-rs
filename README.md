@@ -44,8 +44,8 @@
 ## cargo xtask
 
 From the repo root (`cargo xtask <subcommand>`). `cargo xtask --help` lists
-flags. Host tools and firmware manifests require Rust 1.95 or newer;
-Xtensa builds use the ESP Rust 1.97 toolchain. Dependency choices and
+flags. Host tools and firmware manifests require Rust 1.100 or newer.
+Xtensa builds use ESP Rust 1.100.0.0. Dependency choices and
 immutable BLE crypto pins are recorded in [CRATES.md](docs/CRATES.md).
 
 Live commands take `--port` or `ESPFLASH_PORT`; if unset they need

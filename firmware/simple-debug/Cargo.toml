@@ -12,29 +12,30 @@ license = "MIT"
 # `cargo +esp build -p simple-debug-fw --profile release-fw --target
 # xtensa-esp32s3-none-elf -Zbuild-std=core,alloc`). Host-tested UART lines
 # live in crates/simple-debug.
-# Do not inherit [lints] workspace = true (missing_docs / unsafe_code).
+# Firmware uses the compiler's default lint levels for low-level code.
+[lints]
 
 [dependencies]
-esp-hal = { version = "1.2.2", features = [
+esp-hal = { version = "1.3.0", features = [
   "esp32s3",
   "unstable",
 ] }
-esp-println = { version = "0.18.0", default-features = false, features = [
+esp-println = { version = "0.19.0", default-features = false, features = [
   "esp32s3",
   "uart",
   "critical-section",
 ] }
-esp-backtrace = { version = "0.20.0", features = [
+esp-backtrace = { version = "0.21.0", features = [
   "esp32s3",
   "panic-handler",
   "println",
 ] }
-esp-bootloader-esp-idf = { version = "0.6.0", features = [
+esp-bootloader-esp-idf = { version = "0.7.0", features = [
   "esp32s3",
 ] }
 # lsm6ds3tr pulls `alloc` (`Vec` on the IRQ path). A small internal heap is
 # enough; we never call that path.
-esp-alloc = { version = "0.11.0", features = [
+esp-alloc = { version = "0.12.0", features = [
   "esp32s3",
 ] }
 
@@ -47,7 +48,7 @@ lsm6ds3tr = "0.2.2"
 sht4x = "0.2.0"
 
 embedded-hal = "1.0.0"
-embedded-hal-bus = "0.3.0"
+embedded-hal-bus.workspace = true
 gt911 = { version = "0.3.0", optional = true }
 
 [features]

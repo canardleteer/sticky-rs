@@ -72,8 +72,7 @@ pins, latch, rails, transforms, and typed spaces
   [`cargo-espflash`](https://crates.io/crates/cargo-espflash) is a
   binary-only Cargo plugin wrapping that crate. Do not enable
   espflash's `cli` feature. `sticky-host`, `remote-debug-host`,
-  `remote-debug-broker`, and xtask inherit workspace MSRV 1.95
-  (espflash 4.7 / ESP HAL 1.2.2). Live
+  `remote-debug-broker`, and xtask inherit workspace MSRV 1.100. Live
   `sticky-host` methods take [`uart_lock::try_acquire`](xtask.md#uart-session-lock-shared)
   internally. New UART-touching in-repo tools reuse that same lock; do not
   invent another. UART-touching subprocesses go through
@@ -84,7 +83,9 @@ pins, latch, rails, transforms, and typed spaces
   full gate: that trio, host `--all-features` and
   `ssd1677-gray4 --no-default-features`, firmware `cargo +esp` clippy,
   `rumdl check`, `buf lint` (cwd `protos/`), `cargo machete`, and
-  `cargo audit`. Do not advertise
+  `cargo audit`. Host checks use system libclang when espup exports its
+  Xtensa Clang settings. Firmware keeps the exported settings for bindgen.
+  Do not advertise
   `cargo test --workspace` (that pulls Xtensa firmware members).
   rust-analyzer excludes those packages via
   [rust-analyzer.toml](../../../../rust-analyzer.toml). Owned Markdown
@@ -93,7 +94,7 @@ pins, latch, rails, transforms, and typed spaces
   PDF extracts under the hardware skill `resources/datasheets/md/`.
   A rustc newer than MSRV can fail that clippy on default-members
   (`too_many_arguments`, `assertions_on_constants`). Keep the trio
-  green; do not pin an older clippy. Workspace MSRV is 1.95.
+  green; do not pin an older clippy. Workspace MSRV is 1.100.
 - One workspace lockfile is committed. Pass `--locked` and keep the claimed
   MSRV. After changing `host/sticky-host/Cargo.toml`, `xtask/Cargo.toml`,
   `firmware/*/Cargo.toml`, or workspace members, refresh it with

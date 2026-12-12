@@ -54,7 +54,7 @@ There is no Cargo `runner`, so `cargo run` cannot flash.
 
 ## The workspace (host, no special toolchain)
 
-Use Rust 1.95 or newer. Firmware cross-builds use the ESP Rust 1.97
+Use Rust 1.100 or newer. Firmware cross-builds use the ESP Rust 1.100.0.0
 toolchain; [CRATES.md](CRATES.md) records the released ESP stack and
 pinned BLE crypto providers.
 
@@ -70,6 +70,8 @@ involved. Firmware packages are workspace members but not default-members,
 so these commands skip them. Do not pass `--workspace` (that pulls Xtensa).
 `cargo xtask ci` is the full gate (that trio plus feature variants,
 firmware clippy, rumdl, machete, and audit).
+Install system libclang for host storage bindings. The gate uses the
+ESP Clang exported by espup for the Xtensa firmware bindings.
 
 ## The firmware (Xtensa)
 
@@ -81,8 +83,8 @@ root** — there is no per-image `.cargo/config.toml`.
 
 ```shell
 cargo install espup --locked
-espup install                       # installs the `esp` toolchain + Xtensa GCC
-. $HOME/export-esp.sh               # required in every new shell
+espup install --toolchain-version 1.100.0.0 --targets esp32s3
+. "$HOME/export-esp.sh"
 ```
 
 `--features operator` is only on `simple-debug-fw`. Do not pass it to a
@@ -178,7 +180,7 @@ Three failure modes look like a code bug and are not:
 
 | Symptom | Cause |
 | --- | --- |
-| `rustc 1.x is not supported by the following packages: esp-hal@1.2.2 requires rustc 1.95.0` | The `esp` toolchain is older than esp-hal needs. Run `espup update`. Verified working: Xtensa Rust `1.97.0.0` |
+| `esp-hal@1.3.0 requires rustc 1.100.0` | Install the ESP Rust `1.100.0.0` toolchain from the steps above and source the export script. |
 | `linker 'xtensa-esp32s3-elf-gcc' not found` | `. $HOME/export-esp.sh` was not sourced in this shell |
 | `none of the selected packages contains this feature: operator` | Host `cargo build --features operator` (crate `simple-debug`). Pass `-p simple-debug-fw` or use `cargo xtask build-fw simple-debug --features operator` |
 | `cannot find module or crate xtensa_lx` (`esp-sync`) | Built without `--target xtensa-esp32s3-none-elf` and `-Zbuild-std=core,alloc`. Use `cargo xtask build-fw`. Ignore a leftover ELF from a failed `cargo` |

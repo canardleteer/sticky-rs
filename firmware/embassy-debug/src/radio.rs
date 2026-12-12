@@ -17,7 +17,7 @@ use embassy_time::{Duration, Timer};
 use esp_hal::peripherals::{BT, WIFI};
 use esp_println::println;
 use esp_radio::ble::controller::BleConnector;
-use esp_radio::wifi::{scan::ScanConfig, ControllerConfig, WifiController};
+use esp_radio::wifi::{scan::ScanConfig, WifiController};
 use trouble_host::connection::ScanConfig as BleScanConfig;
 use trouble_host::prelude::{
     Address, Controller, DefaultPacketPool, EventHandler, HostResources, LeAdvReportsIter, Scanner,
@@ -37,7 +37,7 @@ pub async fn radio_task(wifi: WIFI<'static>, bluetooth: BT<'static>) {
     };
     let ble_controller: ExternalController<_, 1> = ExternalController::new(connector);
 
-    let Ok(wifi_controller) = WifiController::new(wifi, ControllerConfig::default()) else {
+    let Ok(wifi_controller) = crate::start_wifi(wifi) else {
         println!("{LOG}: wifi controller failed");
         return;
     };

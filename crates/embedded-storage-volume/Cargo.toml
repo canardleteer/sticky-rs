@@ -18,14 +18,14 @@ gpt_disk_types = { version = "=0.16.1", default-features = false }
 gpt_disk_io = { version = "=0.17.0", default-features = false }
 embedded-io = "0.7.1"
 hadris-io = { version = "=2.5.0", default-features = false }
-embedded-hal.workspace = true
+embedded-hal = { workspace = true, optional = true }
 sha2 = { version = "0.11.3", default-features = false }
 serde = { version = "1.0.230", default-features = false, features = ["derive", "alloc"] }
 serde-json-core = "0.7.0"
 
 [features]
 default = []
-sd = ["dep:embedded-sdmmc"]
+sd = ["dep:embedded-hal", "dep:embedded-sdmmc"]
 
 [lints]
 workspace = true

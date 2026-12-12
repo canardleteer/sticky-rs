@@ -14,7 +14,7 @@ default-members = ["crates/*", "host/*", "xtask"]
 
 [workspace.package]
 edition = "2021"
-rust-version = "1.95"
+rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/canardleteer/sticky-rs"
 authors = ["canardleteer"]
@@ -52,3 +52,11 @@ opt-level = "s"
 lto = "fat"
 codegen-units = 1
 debug = 2
+
+# Keep HAL code that runs with caches suspended in IRAM. It needs an
+# optimization level of 2 or 3 to avoid calls to helpers in flash.
+[profile.dev.package.esp-hal]
+opt-level = 2
+
+[profile.release-fw.package.esp-hal]
+opt-level = 2

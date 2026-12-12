@@ -381,10 +381,10 @@ async fn advertise_once<C>(
 ) -> Result<(), PairFailWhy>
 where
     C: Controller
-        + for<'t> ControllerCmdSync<LeSetAdvData>
+        + ControllerCmdSync<LeSetAdvData>
         + ControllerCmdSync<LeSetAdvParams>
-        + for<'t> ControllerCmdSync<LeSetAdvEnable>
-        + for<'t> ControllerCmdSync<LeSetScanResponseData>,
+        + ControllerCmdSync<LeSetAdvEnable>
+        + ControllerCmdSync<LeSetScanResponseData>,
 {
     let mut adv_data = [0u8; 31];
     let Ok(adv_len) = AdStructure::encode_slice(

@@ -150,10 +150,14 @@ Do not flash this stack with `pio run` or `idf.py`.
 - `embedded-hal` 1.0 / `embedded-hal-async` 1.0
 - `esp-println` + `log` on UART0 (not RTT)
 
-Workspace MSRV is Rust 1.95; cross-build with ESP Rust 1.97. Both images
-use registry `esp-hal` 1.2.2 / `esp-alloc` 0.11 / `esp-println` 0.18 /
-`esp-backtrace` 0.20 / `esp-bootloader-esp-idf` 0.6. Embassy adds
-`esp-rtos` 0.4 / exactly `esp-radio` 1.0.0-beta.1 (beta.2 yanked).
+Workspace MSRV is Rust 1.100. Cross-build with ESP Rust 1.100.0.0.
+Both images use registry `esp-hal` 1.3.0, `esp-alloc` 0.12,
+`esp-println` 0.19, `esp-backtrace` 0.21, and `esp-bootloader-esp-idf` 0.7.
+Embassy adds `esp-rtos` 0.5 and pins `esp-radio` to 1.0.0-rc.0.
+The RTOS claims inter-core interrupts during scheduler startup. Build the
+HAL at optimization level 2 in `dev` and `release-fw` for cache-off paths.
+Wi-Fi keeps country `01` with 802.11d and explicitly sets the former
+5-frame RX queue, 3-frame TX queue, 3-frame burst, and 5 dBm TX cap.
 BLE security uses immutable TrouBLE `866ee711` and Embassy crypto
 `bd35bd7a`; see [crate verdicts](../../../../docs/CRATES.md).
 

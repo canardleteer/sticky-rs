@@ -12,7 +12,7 @@ path in this file.
 
 ## Attach
 
-`--mcp` is rmcp 3.8 on this subtree (`xtask/src/remote_debug_mcp.rs`).
+`--mcp` is rmcp 3.13 on this subtree (`xtask/src/remote_debug_mcp.rs`).
 clap still parses argv (`--mcp` is a clap flag). It is **not** the
 full xtask CLI: `flash-app`, restore, backup, and `serve` are
 never tools. Parent names `xtask` / `remote-debug` are not tools.

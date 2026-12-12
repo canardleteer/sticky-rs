@@ -12,8 +12,8 @@ authors.workspace = true
 
 [dependencies]
 # learn-uart operator prompts (TTY / NO_COLOR / CLICOLOR).
-anstream = "1.0.0"
-anstyle = "1.0.14"
+anstream = "1.0.1"
+anstyle = "1.0.15"
 # learn-uart: cbreak so `s` skips a wait without Enter (no unsafe in this crate).
 rustix = { version = "1.1.6", features = ["termios"] }
 # Library used by cargo-espflash. The cargo plugin itself has no lib target.
@@ -21,15 +21,15 @@ rustix = { version = "1.1.6", features = ["termios"] }
 espflash = { version = "4.7.0", default-features = false, features = ["serialport"] }
 esp-idf-part = "0.6.0"
 # Advisory flock for live UART commands (no unsafe in this crate).
-fs4 = "1.1.0"
+fs4 = "1.1.1"
 log = "0.4.35"
 # USB CDC listen without opening the ACM TTY (cdc-acm asserts DTR+RTS on open).
 nusb = "0.2.9"
 # Ctrl-C must run Drop so we reattach cdc-acm (not a process-kill).
-ctrlc = "3.5.2"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-noyalib = "0.0.58"
+ctrlc = "3.5.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+noyalib = "0.0.65"
 simple-debug = { path = "../../crates/simple-debug", version = "0.1.0" }
 remote-debug-broker = { path = "../remote-debug-broker", version = "0.1.0" }
 remote-debug-host = { path = "../remote-debug-host", version = "0.1.0" }
@@ -37,7 +37,7 @@ remote-debug-wire = { path = "../../crates/remote-debug-wire", version = "0.1.0"
 seeed-reterminal-sticky = { path = "../../crates/seeed-reterminal-sticky", version = "0.1.0" }
 # Enumeration needs libudev; we only open ESPFLASH_PORT. Same as espflash.
 serialport = { version = "4.10.1", default-features = false }
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 tempfile = "3.27.0"
 
 [lints]

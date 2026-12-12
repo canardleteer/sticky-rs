@@ -3,7 +3,9 @@
 Where holes and keys sit on the card. Electrical nets stay in
 [pin-map.md](pin-map.md). This page is Seeed's appearance diagram, vendored
 at [resources/enclosure/appearance_en.png](../resources/enclosure/appearance_en.png)
-([SOURCE.md](../resources/enclosure/SOURCE.md)).
+([SOURCE.md](../resources/enclosure/SOURCE.md)). Seeed publishes a STEP
+model for checking the enclosure geometry.
+[Official 3D model](https://files.seeedstudio.com/wiki/reterminal_sticky/res/reTerminal_Sticky_3D.stp)
 
 **Default orientation** (matches the diagram's front view): glass facing you,
 USB-C on the **bottom** short edge. Left/right/top/bottom below use that pose.

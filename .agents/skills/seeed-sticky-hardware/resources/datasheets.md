@@ -41,19 +41,29 @@ TRM. The extraction is text for agents; figures stay in the PDF.
 | Id | Part | Document | Revision used | Cache | Datasheet notations |
 | --- | --- | --- | --- | --- | --- |
 | `ssd1677` | SSD1677 EPD controller | [Waveshare SSD1677 Rev 1.0](https://files.waveshare.com/upload/2/2a/SSD1677_1.0.pdf) ([solumco copy](https://www.solumco.com/files/SSD1677.pdf)) | **Rev 1.0, Nov 2018** | `pdf/ssd1677.pdf`, `md/ssd1677.md` | Table 7-1 opcodes; 105-byte LUT (0x32); `8.3`–`8.5` window/cursor; dual RAM planes `6.5 RAM`, Tables 6-4/6-5 |
-| `bq27220-sluscb7` | BQ27220 fuel gauge | [TI SLUSCB7](https://www.ti.com/lit/ds/symlink/bq27220.pdf) ([GitHub mirror](https://github.com/kodediy/kode_bq27220-idf/raw/main/BQ27220_Datasheet_RevA.pdf)) | SLUSCB7 | `pdf/bq27220-sluscb7.pdf`, `md/bq27220-sluscb7.md` | `7.3.1.1 I2C Interface` 7-bit address; DeviceType via MAC |
-| `bq27220-sluubd4` | BQ27220 fuel gauge | [TI SLUUBD4](https://www.ti.com/lit/ug/sluubd4/sluubd4.pdf) | SLUUBD4 | `pdf/bq27220-sluubd4.pdf`, `md/bq27220-sluubd4.md` | `Table 2-1. Standard Commands`; `2.2 Control()`; CEDV data-memory layout |
-| `bq25616` | BQ25616 charger | [TI SLUSDF7](https://www.ti.com/lit/ds/symlink/bq25616.pdf) | SLUSDF7 | `pdf/bq25616.pdf`, `md/bq25616.md` | `Table 7-1. Pin Functions` CE active-low; `9.3.8.2` / `Table 9-6` STAT |
-| `lsm6ds3tr-c` | LSM6DS3TR-C IMU | [ST product page](https://www.st.com/en/mems-and-sensors/lsm6ds3tr-c.html) ([ST PDF](https://www.st.com/resource/en/datasheet/lsm6ds3tr-c.pdf); [PDF mirror](https://www.makerguides.com/wp-content/uploads/2025/09/lsm6ds3tr-c-datasheet.pdf)) | — | `pdf/lsm6ds3tr-c.pdf`, `md/lsm6ds3tr-c.md` | Orientation / axis registers |
+| `bq27220-sluscb7` | BQ27220 fuel gauge | [TI SLUSCB7A](https://www.ti.com/lit/ds/symlink/bq27220.pdf) ([GitHub mirror](https://github.com/kodediy/kode_bq27220-idf/raw/main/BQ27220_Datasheet_RevA.pdf)) | SLUSCB7A, April 2016 | `pdf/bq27220-sluscb7.pdf`, `md/bq27220-sluscb7.md` | `I2C Interface` and DeviceType |
+| `bq27220-sluubd4` | BQ27220 fuel gauge | [TI SLUUBD4A](https://www.ti.com/lit/ug/sluubd4a/sluubd4a.pdf) | SLUUBD4A, November 2022 | `pdf/bq27220-sluubd4.pdf`, `md/bq27220-sluubd4.md` | `Standard Commands` and CEDV data memory |
+| `bq25616` | BQ25616 charger | [TI SLUSDF7A](https://www.ti.com/lit/ds/symlink/bq25616.pdf) | SLUSDF7A, February 2022 | `pdf/bq25616.pdf`, `md/bq25616.md` | `Pin Functions` and `Charging Status Indicator (STAT)` |
+| `lsm6ds3tr-c` | LSM6DS3TR-C IMU | [ST product page](https://www.st.com/en/mems-and-sensors/lsm6ds3tr-c.html) ([ST PDF](https://www.st.com/resource/en/datasheet/lsm6ds3tr-c.pdf); [PDF mirror](https://www.makerguides.com/wp-content/uploads/2025/09/lsm6ds3tr-c-datasheet.pdf)) | DocID030071 Rev 3 | `pdf/lsm6ds3tr-c.pdf`, `md/lsm6ds3tr-c.md` | Orientation / axis registers |
 | `gt911` | GT911 touch | [Waveshare GT911](https://files.waveshare.com/wiki/common/GT911_EN_Datasheet.pdf) ([Pine64 copy](https://files.pine64.org/doc/datasheet/pine64/GT911%20Capacitive%20Touch%20Controller%20Datasheet.pdf)) | **Rev.09, 11 Mar 2015** | `pdf/gt911.pdf`, `md/gt911.md` | 8-bit→7-bit addresses; 400 kbps cap; 5-point max; register map deleted in Rev.07 (on-unit names for remaining encodings) |
 | `sht4x` | SHT40 | [Sensirion catalog](https://sensirion.com/products/catalog/SHT40) ([PDF V7.3](https://sensirion.com/media/documents/33FD6951/6A7C10A0/HT_DS_Datasheet_SHT4x_V7.3.pdf)); drivers on [GitHub](https://github.com/Sensirion/embedded-sht) | V7.3; measure `0xFD` / `0xF6` / `0xE0` | `pdf/sht4x.pdf`, `md/sht4x.md` | High/medium/low precision measure; serial command `0x89` (do not print a unit serial) |
-| `pcf8563` | PCF8563 RTC | [NXP](https://www.nxp.com/docs/en/data-sheet/PCF8563.pdf) (that path 404’d; fetch used [Rev 11 copy](https://datasheet.chipsfind.com/PCF8563T-F4-112-436673.pdf)) | Rev 11, 26 Oct 2015 | `pdf/pcf8563.pdf`, `md/pcf8563.md` | Timekeeping; seconds-register VL / integrity flag |
+| `pcf8563` | PCF8563 RTC | [NXP Rev 11.1](https://www.nxp.com/docs/en/data-sheet/PCF8563.pdf) (January 2026), [captured Rev 11](https://datasheet.chipsfind.com/PCF8563T-F4-112-436673.pdf) | Rev 11, October 2015 | `pdf/pcf8563.pdf`, `md/pcf8563.md` | Timekeeping and the VL integrity flag |
 | `esp32-s3-datasheet` | ESP32-S3 | [Datasheet PDF](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf) on the [Espressif document list](https://documentation.espressif.com/en/documentList?eol=false) | **Version 2.2** | `pdf/esp32-s3-datasheet.pdf`, `md/esp32-s3-datasheet.md` | Strapping (GPIO0/3/45/46), JTAG pads GPIO39–42, GPIO21 no default pull, I2C 100/400 kbit/s, USB 19/20 |
-| `esp32-s3-trm` | ESP32-S3 | [TRM PDF](https://documentation.espressif.com/esp32-s3_technical_reference_manual_en.pdf) | — | `pdf/esp32-s3-trm.pdf`, `md/esp32-s3-trm.md` | Strapping pins, GPIO hold, `ext1` wake |
+| `esp32-s3-trm` | ESP32-S3 | [TRM PDF](https://documentation.espressif.com/esp32-s3_technical_reference_manual_en.pdf) | Version 1.8 | `pdf/esp32-s3-trm.pdf`, `md/esp32-s3-trm.md` | Strapping pins, GPIO hold, `ext1` wake |
 | `seeed-sticky-schematic` | reTerminal Sticky (board) | [Seeed schematic PDF](https://files.seeedstudio.com/wiki/reterminal_sticky/res/reTerminal_Sticky_Schematic_diagram_260609.pdf) (Hardware Overview Resources) | **Rev 01, 2026-06-05**, CC BY-SA 4.0 | `pdf/seeed-sticky-schematic.pdf`, `md/seeed-sticky-schematic.md` | Nets and orderable PNs; no BOM. Walk the PDF pages, not only the extract |
 
 Cache paths are relative to [datasheets/](datasheets/README.md). Download URL order lives in
 `scripts/fetch_datasheets.py` (vendor first, then GitHub or other public copies).
+
+## SSD2677 reference
+
+Seeed identifies SSD2677 on the updated Sticky module. The available IC
+sheet is Solomon Systech Rev 1.0 (March 2024), hosted by Waveshare. Use
+Seeed's controller-specific source for the panel configuration and OTP
+sequence. The qualification item tracks work for the Rust image.
+[Seeed change notice](https://files.seeedstudio.com/wiki/reterminal_sticky/res/PCN-100056818_reTerminal_Sticky_v1.0.pdf)
+[SSD2677 datasheet](https://files.waveshare.com/wiki/common/SSD2677_1.0.pdf)
+[SSD2677 qualification](not-yet-confirmed.md#nyk-ssd2677-panel)
 
 ## Captured SHA-256
 

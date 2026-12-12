@@ -14,6 +14,10 @@ geometry: [measure.md](../references/measure.md).
 
 Companion skill and its upstreams: [external.md](external.md).
 
+The [NYK divergences](#nyk-divergences) track differences between current
+upstream sources and sticky-rs that need a compatibility check or a bench
+measurement.
+
 ## How to close an item
 
 1. Run the recipe (or read a schematic net that answers it).
@@ -36,6 +40,13 @@ a second status column.
 | [nyc-esphome-orient](#nyc-esphome-orient) | ESPHome `mirror_x` vs 180° confirmed on a physical unit | [display.md](../references/display.md) |
 | [nyc-charge-stat](#nyc-charge-stat) | Charge-to-done and gauge current scale | [power-and-sleep.md](../references/power-and-sleep.md) |
 | [nyc-gpio7-edge](#nyc-gpio7-edge) | GPIO7 edges with IMU or gauge armed | [sensors.md](../references/sensors.md) |
+| [nyk-ssd2677-panel](#nyk-ssd2677-panel) | Qualify the updated controller on Sticky SKU `100056818` | [Display](../references/display.md) |
+| [nyk-target-refresh](#nyk-target-refresh) | Compare the Targets gray4 paint with a monochrome partial update | [Display](../references/display.md) |
+| [nyk-shared-spi](#nyk-shared-spi) | Compare mounted-card arbitration with Seeed's unmount-before-paint policy | [Storage](../../../../docs/storage.md) |
+| [nyk-deep-sleep](#nyk-deep-sleep) | Compare the panel rail and wake key in deep sleep | [Power and sleep](../references/power-and-sleep.md) |
+| [nyk-rtc-initialization](#nyk-rtc-initialization) | Handle RTC integrity after battery loss | [Sensors](../references/sensors.md) |
+| [nyk-opendisplay-battery](#nyk-opendisplay-battery) | Verify the OpenDisplay power preset against the fitted battery | [Power and sleep](../references/power-and-sleep.md) |
+| [nyk-espflash-download-reset](#nyk-espflash-download-reset) | Check the upstream change to post-flash reset | [Rust host tools](../../sticky-rs/references/rust.md) |
 | [nyc-buzzer-spl](#nyc-buzzer-spl) | Buzzer resonance / SPL | [input-storage.md](../references/input-storage.md) |
 
 Software knobs (CPU 160 vs 240 MHz, flash DIO vs QIO, partition tables, SKU
@@ -118,8 +129,8 @@ wake (third-party notes say disable the pad before PDM RX).
 
 ### nyc-panel-glass
 
-The refresh path is settled: Seeed `seeed_epaper` and stock firmware use
-**OTP** sequences (no MCU 0x32 write) over mono film
+The earlier SSD1677 revision uses panel OTP over mono film in Seeed's
+`seeed_epaper` and the measured stock firmware
 ([display.md](../references/display.md)). Schematic Rev 01 names analog
 rails (VGH / VGL / VSH1 / VSH2 / VCOM / VPP / `EP_3V3`) but **no glass
 PN**. Temperature-compensated waveform *sets* (beyond the one gray4
@@ -133,7 +144,8 @@ marking or sheet. Do not treat any of them as this board's BOM line.
 - OpenDisplay Toolbox / TRMNL bb_epaper label the Sticky panel
   **GDEM0397T81P** (EP397). Partner firmware claim. Their gray4 path
   uses a one-byte `0x1A = 0x5A` and data entry `0x11 = 0x01`, which
-  Seeed does not.
+  Seeed does not. OpenDisplay Unified retains the GDEM0397T81P name.
+  [EP397 preset](https://github.com/OpenDisplay/Firmware_Unified/blob/3.4.0/presets/simple_config/displays/ep397-800x480.yaml)
 - Waveshare's 3.97" e-Paper HAT+ raw panel publishes the same
   mechanical numbers as that family (86.40 × 51.84 mm active, 96.62 ×
   56.24 × 0.92 mm outline, 0.108 mm pitch, 24-pin 0.5 mm FPC). The
@@ -199,7 +211,8 @@ ESPHome preset: `mirror_x`, 10 MHz, no packed 180° rotate. Bunny on a
 physical unit: `mirror_x` + 180° packed rotate.
 
 - Draw a known corner using the ESPHome preset and check its orientation on
-  glass. Use a verified app-only payload for `flash-app`. A merged Playground
+  glass on an identified SSD1677 unit. Use a verified app-only payload for
+  `flash-app`. A merged Playground
   `.factory.bin` requires extracting and validating the application slice.
 
 ### nyc-charge-stat
@@ -230,3 +243,103 @@ period). That is enclosure / EMI coupling, not a calibrated SPL.
   `peak=` (or a PCM dump) vs frequency. Confirmed with a relative
   resonance (which Hz peaked). Absolute dB SPL stays unmeasured
   unless someone later meters. Not a destroy-the-board row.
+
+## NYK divergences
+
+### nyk-ssd2677-panel
+
+Seeed PCN `PCN20261111-001` names SSD2677 for the updated module. Both
+variants use SKU `100056818`. The current Rust display task
+uses `Ssd1677` and waits for active-high BUSY. Seeed's Git example selects
+a controller-specific driver. The demo archive hashes identify the earlier
+source used for the Rust sequence. The current dashboard supplies a sensor
+temperature to the component and falls back to the controller sensor. The
+SSD2677 driver uses that temperature to select the OTP waveform.
+[Current dashboard source](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky/blob/53b67d8536bb187f5a456912ef1a6912155e01d3/examples/esp-idf/dashboard/main/devices/sticky_display.cpp)
+[Seeed change notice](https://files.seeedstudio.com/wiki/reterminal_sticky/res/PCN-100056818_reTerminal_Sticky_v1.0.pdf)
+[Current Seeed ESP-IDF guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-basics/)
+
+Identify the panel revision from its markings or from the vendor example's
+controller identification path before choosing an image. On a confirmed
+SSD2677 unit, compare reset and BUSY polarity with the SSD2677 datasheet and
+Seeed driver. Verify orientation, grayscale packing, the temperature
+source, and BUSY completion through wake and sleep. Use the panel's
+documented OTP path. Keep per-unit evidence with the matching snapshot.
+[Solomon SSD2677 datasheet, Waveshare copy](https://files.waveshare.com/wiki/common/SSD2677_1.0.pdf)
+
+### nyk-target-refresh
+
+Embassy debug paints the target card in full-screen gray4, including the
+shade on the disk ring. One completed BUSY pulse can include a visible
+black phase. Seeed's dashboard uses monochrome partial refresh for small
+black-and-white changes. ESPHome's Sticky gray4 model also offers an opt-in
+monochrome partial update that clears gray levels until a full refresh.
+[Seeed display guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
+[ESPHome ePaper SPI](https://esphome.io/components/display/epaper_spi/#four-level-grayscale-reterminal-sticky)
+
+Compare the current touch walk with an all-monochrome target card using
+verified OTP sequences on an identified SSD1677 unit. Check the visible
+flash, BUSY completion, residual marks after repeated loops, and all four
+holds before selecting a different refresh policy.
+
+### nyk-shared-spi
+
+Seeed's Note example unmounts MicroSD after reading and then refreshes the
+panel. Embassy storage leaves the volume mounted. Core 1 serializes card
+and panel SPI2 transactions, and card work may continue during panel BUSY.
+[Seeed peripheral guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-pages/)
+[Storage contract and evidence](../../../../docs/storage.md#physical-validation)
+
+Trace both chip selects, SCLK and BUSY while the mounted volume is active.
+Check the switch from card setup clock to panel clock and verify readback
+through the storage procedure. Record the tested card and switching
+conditions privately.
+
+### nyk-deep-sleep
+
+Seeed's dashboard keeps `EPD_EN` high for MCU deep sleep and wakes on the
+AI button (GPIO4, EXT1). Embassy sends the panel sleep command, parks
+`EPD_EN` low, and wakes on Page Up (GPIO5, EXT1). It paints Ferris before
+sleep and requires the documented Page Up hold after wake. The dashboard
+also requests standby after a quiet interval for modes that need it.
+Embassy enters standby through Page Up.
+[Seeed low-power guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
+[Embassy sleep path](../../../../firmware/embassy-debug/src/sleep.rs)
+
+Measure the panel rail and settled current with the applicable panel
+identified. Record retention of the last image, which key woke the MCU,
+and whether the first frame completed BUSY after wake. Use the existing
+[deep-sleep current recipe](#nyc-sleep-current) for measurement conditions.
+
+### nyk-rtc-initialization
+
+Seeed's dashboard seeds a readable but invalid RTC with a demo date.
+Simple debug reads `VL_seconds` and reports the integrity flag without
+setting the clock. [Seeed display and RTC guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
+[Simple debug RTC read](../../../../firmware/simple-debug/src/main.rs)
+
+On a unit that reports an invalid RTC, record the integrity flag and check
+whether seconds advance. Repeat after the clock is set through the stock
+UI. Use that result to document when an application needs a valid time.
+
+### nyk-opendisplay-battery
+
+OpenDisplay Unified's Sticky preset selects `battery-650`. Seeed lists a
+750 mAh pack for the Sticky. The preset is a software input. Confirm the
+pack marking or BOM for the tested revision and check how that preset
+feeds battery reporting. Use read-only gauge evidence.
+[OpenDisplay board preset](https://github.com/OpenDisplay/Firmware_Unified/blob/3.4.0/presets/simple_config/boards/reterminal-sticky.yaml)
+[Seeed hardware overview](https://www.seeedstudio.com/sticky/docs/en/device-guide/hardware-overview/)
+
+### nyk-espflash-download-reset
+
+The Sticky host lockfile resolves espflash 4.7.0. An upstream commit after
+that release clears the software download flag before hard or watchdog
+reset. The fix addresses firmware that entered ROM download over USB.
+Sticky's host opens CH343 on UART0 and requests a hard reset after flash.
+[Release](https://github.com/esp-rs/espflash/releases/tag/v4.7.0)
+[Upstream change](https://github.com/esp-rs/espflash/commit/ae4a595098b2c4aa0dea840b678dd2853726d64b)
+
+When evaluating the first release with the fix, compare app boot and CDC
+reattach after the usual matched-snapshot app0 flash. Record whether the
+original pin-strapped UART path ever leaves the board in download mode.

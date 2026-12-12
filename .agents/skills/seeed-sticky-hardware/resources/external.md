@@ -41,7 +41,7 @@ Use them directly; do not treat the skill as a substitute for the git history.
 | ESPHome Playground | https://www.seeedstudio.com/sticky/docs/en/playground-docs/esphome/ | Generated YAML |
 | Playground registry | https://github.com/Seeed-Projects/reterminal-sticky-playground-registry | `integration.json`, CI, `sticky-2048` source |
 | Registry CONTRIBUTING | https://github.com/Seeed-Projects/reterminal-sticky-playground-registry/blob/main/CONTRIBUTING.md | Contribution paths |
-| Registry schema | https://github.com/Seeed-Projects/reterminal-sticky-playground-registry/blob/main/schemas/integration.schema.json | Catalog validation |
+| Registry schemas | [Firmware](https://github.com/Seeed-Projects/reterminal-sticky-playground-registry/blob/main/schemas/firmware.schema.json), [printables](https://github.com/Seeed-Projects/reterminal-sticky-playground-registry/blob/main/schemas/printable.schema.json) | Catalog validation |
 | `sticky-2048` upstream | https://github.com/Lukilyy/reterminal-sticky-2048-eink-game | ESP-IDF app, `pin_config.h`, drivers |
 | Official ESP-IDF demos | [Vendor archives](../references/catalog.md#firmware-you-can-actually-run) | Public C++ sources and initialization sequences |
 | E-series wiki (concepts only) | https://wiki.seeedstudio.com/reterminal_e10xx_main_page/ | Not Sticky pins; UF2/XIAO flow does not apply |

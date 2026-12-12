@@ -13,7 +13,7 @@ firmware catalog: [catalog.md](catalog.md).
 
 | Tree | Role |
 | --- | --- |
-| Official `Sticky_dashboard_demo` / `Sticky_peripheral_demo` | Vendor ESP-IDF archives with `pin_config.h` and initialization sequences. [Official ESP-IDF demos](#official-esp-idf-demos) |
+| [Official Sticky examples](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky/tree/53b67d8536bb187f5a456912ef1a6912155e01d3/examples/esp-idf) | Dashboard and peripheral demos with SSD1677 and SSD2677 detection. The archived demos provide the earlier SSD1677 source. [Official ESP-IDF demos](#official-esp-idf-demos) |
 | Factory `reterminal_template` 1.1.0 | **Measured** on hardware — [measure.md](measure.md) |
 | `reTerminal_Sticky_Bunny` (PlatformIO, ESP-IDF 5.4.1) | Sequences confirmed on a physical unit: latch, 10 MHz SPI, display/touch, IMU, sleep |
 | FreeInk SDK `FREEINK_DEVICE_STICKY` / CrossPoint | Compiled `BoardProfile STICKY`; some items still pending |
@@ -22,21 +22,22 @@ firmware catalog: [catalog.md](catalog.md).
 
 ## Official ESP-IDF demos
 
-Seeed's three ESP-IDF guides cover the dashboard archive.
-[basics](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-basics/),
-[pages](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-pages/),
-[refresh](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/).
-Zip URLs and SHA-256: [catalog.md](catalog.md). Flashing them replaces
-`app0`. This skill does not flash them.
+Seeed's guides use the [current example sources](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky/tree/53b67d8536bb187f5a456912ef1a6912155e01d3/examples/esp-idf).
+The shared [panel component](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky/tree/53b67d8536bb187f5a456912ef1a6912155e01d3/examples/esp-idf/components/seeed_epaper/driver) selects reset timing, BUSY
+polarity, and the OTP path for the detected controller. The register
+sequences below refer to the SSD1677 archive versions in the
+[source catalog](catalog.md). [Basics](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-basics/)
+[Pages and peripherals](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-pages/)
+[Refresh and low power](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
 
 Official prose on those pages that is board-relevant (intent, not
 electrical fact):
 
 - **Pages:** I2C1 GPIO0/1 is shared by BQ27220, PCF8563, SHT40, and the
   IMU; I2C0 GPIO2/3 is GT911 only. SPI2 is shared by the panel and
-  MicroSD (different CS). `sticky_sdcard_read_text()` must mount, read,
-  and unmount **before** a panel refresh, and must not
-  `spi_bus_free` SPI2. Unused `spi_bus_config_t` data pins must be
+  MicroSD with separate chip selects. The demo reads and unmounts MicroSD
+  before refreshing the panel and keeps SPI2 initialized.
+  [NYK bus verification](../resources/not-yet-confirmed.md#nyk-shared-spi). Unused `spi_bus_config_t` data pins must be
   `-1` or GPIO0 is stolen from sensor SCL. The Battery page’s
   `charging` flag is GPIO9 VBUS, shown separately from the gauge
   percent. IMU is a 100 ms poll with five matching samples before
@@ -45,11 +46,9 @@ electrical fact):
 - **Refresh:** Home is the only gray4 full refresh
   (`sticky_display_refresh`). Other pages are mono full. RTC minute
   updates are mono partial of a **complete** comparison frame. Do not
-  partial-refresh a gray4 page. AI hold ~2 s: beep, save RTC state,
-  mono sleep page, stop touch, `sticky_display_sleep`, then hold latch
-  high and EPD/touch/mic/SD/buzzer **off**. Wait for AI release, then
-  GPIO4 `ext1` ANY_LOW. The guide’s FAQ: GT911 errors or an immediate
-  wake mean touch was still polling or the hold was still low.
+  partial-refresh a gray4 page. The dashboard uses GPIO4 for EXT1 wake and
+  retains `EPD_EN` through MCU deep sleep. Embassy uses GPIO5 and parks the
+  panel rail low. [NYK sleep comparison](../resources/not-yet-confirmed.md#nyk-deep-sleep)
 
 `main/pin_config.h` (both zips) matches [pin-map.md](pin-map.md) for the
 nets it names: latch 45/46, AI/Up/Down 4/5/6, `/CE` 39, VBUS detect 9,
@@ -269,7 +268,12 @@ buzzer.
 
 ## FreeInk / CrossPoint
 
-`BoardProfile STICKY` in `BoardConfig.h`: SSD1677 800×480, pins as above,
+FreeInk's current SDK tests SSD2677 detection and refresh separately from
+SSD1677. Use that source to identify the differences to verify on the new
+module. [SSD2677 fixture](https://github.com/Free-Ink/freeink-sdk/blob/86852d5077c40069722cbb5f4e11835a3c23a988/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp)
+
+The earlier SSD1677 `BoardProfile STICKY` in `BoardConfig.h` describes
+an 800×480 SSD1677 and the pins above,
 `displaySpiHz = 0` → **40 MHz default** (comment: pin 10 MHz if shared bus
 is flaky), `NO_FLIP` pending, GT911 `0x5D` alt `0x14`, raw 0–799×0–479,
 swapXY+flip both, `usbDetect` unassigned (GPIO9 as ADC), GPIO40 charge
@@ -293,12 +297,18 @@ That combination matched the embassy-debug listen that printed
 board contract. Contract facts are Rev.09, schematic Rev 01, and UART
 in [touch.md](touch.md).
 
-CrossPoint inherited `esp32-s3-devkitc1-n16r8` and **16 MB** upload limits —
-wrong for this flash. PSRAM often left off because a 48 KiB 1-bit FB fits in
-DRAM. `holdPowerRails()` is the first `setup()` step (GPIO45/46). Logging is
-physical `Serial0` / ROM UART, not USB CDC.
+The recorded CrossPoint configuration used `esp32-s3-devkitc1-n16r8`
+with a **16 MB** upload limit. This board has 32 MB of flash. A 48 KiB
+1-bit framebuffer fits in DRAM. `holdPowerRails()` raises GPIO45/46 first
+in `setup()`. Logs go through physical `Serial0` on UART0.
 
 ## ESPHome
+
+The current [ePaper SPI docs](https://esphome.io/components/display/epaper_spi/) list both Sticky SSD1677 models.
+The gray4 model defaults to full refresh. Its optional monochrome partial
+mode clears the gray levels until another full refresh. Use the
+[refresh comparison](../resources/not-yet-confirmed.md#nyk-target-refresh)
+when evaluating that policy for the Rust image.
 
 Preset `seeed-reterminal-sticky`: EPD CS/DC/RST/BUSY/EN 15/16/17/18/47,
 `mirror_x`, 10 MHz. Sensor I2C GPIO1/0 at 400 kHz; touch I2C GPIO3/2 at

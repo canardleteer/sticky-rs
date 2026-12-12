@@ -27,8 +27,8 @@ This page is not a host-tool catalog. Consuming projects supply their own
 capture path.
 
 URL and firmware map: [catalog.md](catalog.md). Vendor datasheets:
-[datasheets.md](../resources/datasheets.md). Open measurements:
-[not-yet-confirmed.md](../resources/not-yet-confirmed.md). External skill
+[datasheets.md](../resources/datasheets.md). Open measurements and [NYK divergences](../resources/not-yet-confirmed.md#nyk-divergences)
+are tracked in the hardware backlog. External skill
 and its upstreams: [external.md](../resources/external.md). Vendor C++
 sequences: [cpp-platformio.md](cpp-platformio.md).
 
@@ -39,7 +39,8 @@ sequences: [cpp-platformio.md](cpp-platformio.md).
 | Live silicon on a Sticky ([measure.md](measure.md)) | Observed | Chip, USB, factory flash, ACK list; PSRAM/JEDEC confirmed (`esptool flash-id`) |
 | Stock firmware image inspection ([measure.md](measure.md#stock-firmware-image-inspection)) | Official (intent) | Vendor driver sequences, interrupt/wake wiring, device configuration paths. Intent and ordering only — never electrical fact, never a source of bytes |
 | [Seeed Hardware Overview](https://www.seeedstudio.com/sticky/docs/en/device-guide/hardware-overview/) | Official | Mechanics, 750 mAh, module list, IMU INT=GPIO7. Pin tables omit latch / charger / SD EN / mic EN |
-| Official `Sticky_dashboard_demo` / `Sticky_peripheral_demo` zips ([catalog.md](catalog.md)) | Official (intent) | Published `pin_config.h`, latch hold-high, OTP `seeed_epaper`, GPIO39 low at boot. Sequences only — never electrical fact |
+| [Seeed ESP-IDF examples](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky/tree/53b67d8536bb187f5a456912ef1a6912155e01d3/examples/esp-idf) | Official (intent) | The current source detects the controller and selects the driver and BUSY polarity. The [archived demos](catalog.md#firmware-you-can-actually-run) supply the earlier SSD1677 reference |
+| [Seeed product change notice](https://files.seeedstudio.com/wiki/reterminal_sticky/res/PCN-100056818_reTerminal_Sticky_v1.0.pdf) | Official | SSD2677 module update for the same Sticky product number. [Code qualification gap](../resources/not-yet-confirmed.md#nyk-ssd2677-panel) |
 | [Seeed ESP-IDF Pages and Peripherals](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-pages/) | Official (intent) | I2C1 sensors vs I2C0 touch; SPI2 shared EPD+SD; unmount SD before refresh; unused SPI pins `-1` or GPIO0 is stolen; Battery “charging” is GPIO9 VBUS |
 | [Seeed ESP-IDF Refresh and Low Power](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/) | Official (intent) | Gray4 / mono full / mono partial; partial is a full comparison frame; do not partial a gray4 page; AI-hold sleep; GPIO4 `ext1` ANY_LOW |
 | [Seeed schematic Rev 01](https://files.seeedstudio.com/wiki/reterminal_sticky/res/reTerminal_Sticky_Schematic_diagram_260609.pdf) ([datasheets.md](../resources/datasheets.md) `seeed-sticky-schematic`) | Official | Board nets and orderable PNs (CC BY-SA 4.0, 2026-06-05). No BOM in this PDF |
@@ -65,15 +66,18 @@ weighs them.
 
 | Topic | Observed / on a physical unit | Other sources |
 | --- | --- | --- |
-| Flash size | **32 MB**, JEDEC `ef4019` | CrossPoint `n16r8` 16 MB is a build bug (third-party) |
+| Flash size | **32 MB**, JEDEC `ef4019` | The recorded CrossPoint configuration used an `n16r8` target. Current OpenDisplay uses `s3-n32r8` |
 | PSRAM | **8 MB octal** (`esptool flash-id`, `AP_3v3`); ~5 MiB in factory heap | `espflash board-info` prints `Embedded Flash` and omits PSRAM; CrossPoint often left PSRAM off |
 | eFuse flash | **quad**, **3.3 V** | — |
 | Factory runtime flash | **DIO** | Bunny builds **QIO** (software) |
 | Factory CPU | **160 MHz** | Bunny **240 MHz** (software) |
 | USB debug | CH343P `1a86:55d3`, no probe-rs | — |
-| SPI clock | 10 MHz on a physical unit | FreeInk 40 MHz default (out of SSD1677 spec) |
-| Display orientation | mirror_x+180° on a physical unit | FreeInk `NO_FLIP`; ESPHome `mirror_x` only |
+| SPI clock | 10 MHz on a physical unit | The earlier FreeInk SSD1677 profile inherited 40 MHz (above the SSD1677 limit) |
+| Display controller | The Rust image uses SSD1677 and active-high BUSY | Seeed ships an SSD2677 revision under the same product number. The official driver selects a different path. [NYK qualification](../resources/not-yet-confirmed.md#nyk-ssd2677-panel) |
+| Display orientation | mirror_x+180° on a physical unit | The recorded FreeInk profile used `NO_FLIP`; the ESPHome preset used `mirror_x`. [Orientation check](../resources/not-yet-confirmed.md#nyc-esphome-orient) |
 | GPIO9 | Stock firmware runs it as a **digital any-edge interrupt**. Schematic: 5.1 kΩ / 5.1 kΩ `PWR_IN_VOLT` from `VIN_5V` (~2.5 V at 5 V VBUS), still a valid high | FreeInk analog `PWR_IN_VOLT` matches the sheet. Firmware stays digital |
+| Shared SPI2 | Embassy keeps the volume mounted and serializes SPI2 transactions on Core 1 | The dashboard unmounts after the file read before painting. [NYK bus verification](../resources/not-yet-confirmed.md#nyk-shared-spi) |
+| Deep sleep | Embassy parks the panel rail low and wakes on Page Up | The dashboard retains panel power and wakes on AI. [NYK sleep comparison](../resources/not-yet-confirmed.md#nyk-deep-sleep) |
 | Latch shutdown | BLE and SD writes continued while GPIO9 indicated external power low and both latch outputs were commanded low with pad holds. Supply and pin voltages remain unmeasured. | Firmware requests battery latch release. True MCU power-loss acceptance remains open. [Storage evidence](../../../../docs/storage.md#physical-validation) |
 | GPIO40 | UART `gpio40=1` parked; `0` while `/CE` enabled; `1` after disable + settle (embassy-debug `--features charge`) | Schematic: BQ25616 STAT. Immediate post-disable read stayed low. Charge-to-done still open |
 | GPIO39 `/CE` | Default images park high. The attended USB diagnostic pulses enable for two seconds, then parks high. | Official dashboard and Bunny charger init drive GPIO39 low at boot. FreeInk STICKY leaves it undriven. Keep `/CE` parked in default images. |

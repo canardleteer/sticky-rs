@@ -2,7 +2,7 @@
 name: seeed-sticky-hardware
 description: >-
   Use when writing or reviewing firmware or software for the Seeed Studio
-  reTerminal Sticky (ESP32-S3R8, 800x480 SSD1677 e-paper, GT911, CH343P UART),
+  reTerminal Sticky (ESP32-S3R8, 800x480 SSD1677 or SSD2677 e-paper, GT911, CH343P UART),
   including GPIO and bus maps, power-latch bring-up, display/touch/IMU/battery
   wiring, shared SPI, deep sleep, flashing geometry, destroy-the-board
   hazards, or when sources disagree about this board. Vendor datasheet
@@ -118,13 +118,19 @@ populate it rather than guessing.
 
 ## Product snapshot
 
+Seeed PCN `PCN20261111-001` lists SSD2677 on updated Sticky units under the
+same product number as the SSD1677 units. The Rust display code and physical
+refresh checks cover the SSD1677 path. Identify the panel revision before
+using those sequences on another unit. [Seeed change notice](https://files.seeedstudio.com/wiki/reterminal_sticky/res/PCN-100056818_reTerminal_Sticky_v1.0.pdf)
+[SSD2677 qualification](resources/not-yet-confirmed.md#nyk-ssd2677-panel)
+
 | Item | Value |
 | --- | --- |
 | Product | Seeed reTerminal Sticky |
 | MCU | ESP32-S3R8, rev v0.2, QFN56, 40 MHz crystal (confirmed `esptool flash-id`) |
 | RAM | Internal SRAM + **8 MB in-package octal PSRAM** at 3.3 V (confirmed `esptool flash-id`, `AP_3v3`) |
 | Flash | **32 MB** external quad SPI, Winbond W25Q256-class (`ef 4019`; eFuse quad, 3.3 V) |
-| Display | 3.97" 800×480, 235 ppi **mono** E-Ink film; 4-gray is synthesized (dual plane + panel OTP), **SSD1677**-compatible SPI |
+| Display | 3.97" 800×480 mono E-Ink. The SSD1677 path uses two planes and four-level OTP refresh. Seeed also ships an SSD2677 revision. [Panel variants](references/display.md#panel-variants) |
 | Touch | **GT911** on its own I2C. The sensor reports **480×800** in portrait. INT low during reset selects `0x5D` and reports up to five contacts. Use `View::from_hold` with framebuffer input for gray4 hit testing. UART `p0=` reports glass coordinates. [Touch transform](references/touch.md#coordinate-transform-on-a-physical-unit) and [draw and hit-test guide](references/draw-and-touch.md). |
 | USB debug | WCH **CH343P** on UART0 (`1a86:55d3`), not native USB-Serial/JTAG; udev by-id uses `_` before the USB serial |
 | Battery | 750 mAh 1S Li-ion, **BQ27220** gauge, **BQ25616** charger. STAT (GPIO40) low while `/CE` enabled, high after park + settle ([power-and-sleep.md](references/power-and-sleep.md)). Default images park `/CE` |
@@ -209,16 +215,17 @@ later IPFS CIDv1.
 
 1. GPIO45 then GPIO46 high; ~100 ms settle. On deep-sleep wake, restore those
    outputs **before** releasing RTC/GPIO holds.
-2. Charger: GPIO39 **low**. GPIO9 high means external power present (digital,
-   edge-capable: stock firmware runs it as an any-edge interrupt). The net
-   is a 5.1 kΩ / 5.1 kΩ divider from `VIN_5V` (`PWR_IN_VOLT`); 2.5 V at
-   5 V VBUS still reads high.
+2. Park the charger with GPIO39 high in the Rust images. The Seeed dashboard
+   enables charging at boot. GPIO9 reads external power present. The schematic
+   shows a divider from `VIN_5V` to GPIO9.
+   [Power and charger policy](references/power-and-sleep.md)
 3. Park MicroSD (CS high, power enable high, detect as input).
 4. Sensor I2C at 400 kHz: SDA=1, SCL=0. PCF8563 `0x51`, BQ27220 `0x55`,
    SHT40 `0x44` (a Sensirion measure command; a 1-byte read NAKs),
    LSM6DS3TR-C `0x6A`.
-5. EPD rail GPIO47 high, ~100 ms; SPI 10 MHz; SSD1677. Cold boot: full white
-   clear.
+5. Identify the panel. For the verified SSD1677 sequence, raise GPIO47, wait
+   for rail settle and use SPI at 10 MHz. Follow the controller-specific
+   [panel bring-up](references/display.md#bring-up).
 6. GT911 rail GPIO42 high (schematic); I2C SDA=3 SCL=2 at ≤400 kHz
    (Rev.09 §6.1); INT-during-reset address select (INT low first);
    no init status-clear; poll Status then Points. Contacts here:

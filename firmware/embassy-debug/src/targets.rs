@@ -76,9 +76,9 @@ pub fn current_mark(rotation: PageRotation) -> TargetMark {
     target_mark(STEP.load(Ordering::Acquire), page_w, page_h)
 }
 
-/// UART `target show` for the painted mark (page pixels of `rotation`).
-pub fn emit_show(rotation: PageRotation) {
-    let mark = current_mark(rotation);
+/// UART `target show` for the captured mark after its frame completes BUSY.
+/// A touch on the other core can advance the live mark during that wait.
+pub fn emit_show(mark: TargetMark) {
     emit(Event::Target {
         t_ms: now_ms(),
         verb: TargetVerb::Show,

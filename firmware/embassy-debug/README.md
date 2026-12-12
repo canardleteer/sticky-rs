@@ -84,6 +84,24 @@ Agent / toolchain:
 - First-time toolchain:
   [docs/getting-started.md](../../docs/getting-started.md).
 
+## Display refresh test
+
+1. **Start on splash**. Run `cargo xtask build-fw embassy-debug`. Flash the
+   resulting payload with `cargo xtask flash-app --image FILE --yes` using this
+   unit's matching snapshot. Wait for Ferris before pressing a key.
+2. **Walk the cards**. Hold the Sticky in one orientation. Use one short Page
+   Down press per card and wait for it to settle. Pause on Pair with the PIN
+   boxes empty. Return with short Page Up presses.
+3. **Advance the targets**. On Touch Validation, tap one disk or complete one
+   slide. Wait for the next mark before touching again. The final slide brings
+   back the center disk. A full-screen grayscale update can flash black
+   during a single refresh.
+4. **Check the trace**. If a temporary activation trace is available, run
+   `cargo xtask monitor --output developer-data/display-refresh.log` after the
+   flash. Look for one activation and a completed BUSY pulse per card or mark
+   change, including one idle paint on Pair entry. The settled card should
+   stay visible between inputs.
+
 ## Touch Test Instructions
 
 Default `embassy-debug` (no `mic`, no `radio`) already polls the GT911.

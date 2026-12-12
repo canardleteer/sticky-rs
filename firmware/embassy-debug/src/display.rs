@@ -1,13 +1,12 @@
-//! OTP panel path: every equivalent card follows the in-plane IMU hold.
+//! Draw each card in the current in-plane IMU hold using the panel's OTP.
 //!
 //! Splash, shapes, legend, tones, pair, Wi-Fi survey / SoftAP, targets,
 //! and the Ferris off-screen compose in page space (480×800 portrait or
 //! 800×480 landscape) then map through
-//! [`View::from_hold`](seeed_reterminal_sticky::view::View::from_hold)
-//! (this image opts into enclosure holds). FaceUp /
-//! FaceDown keep the last in-plane page. Waveforms stay in the panel
-//! OTP — this file never writes a `0x32` LUT. Pixel work lives in
-//! [`crate::draw`].
+//! [`View::from_hold`](seeed_reterminal_sticky::view::View::from_hold).
+//! FaceUp and FaceDown keep the last in-plane page. The display task
+//! compares captured cards before writing SPI2 and records a paint after
+//! BUSY rises and falls. Pixel composition lives in [`crate::draw`].
 
 #[cfg(feature = "pair")]
 use crate::draw::draw_pair;
@@ -17,10 +16,7 @@ use crate::draw::{draw_wifi_ap, draw_wifi_survey};
 use crate::{emit, now_ms};
 
 // Embassy time + UART scene token.
-use embassy_debug::{Event, Scene};
-#[cfg(feature = "pair")]
-use embassy_futures::select::{select, select3, select4, Either, Either3, Either4};
-#[cfg(not(feature = "pair"))]
+use embassy_debug::{Event, PaintedView, Scene, TargetMark};
 use embassy_futures::select::{select, select3, select4, Either, Either3, Either4};
 use embassy_time::{with_timeout, Delay, Duration, Instant, Timer};
 use embedded_hal::delay::DelayNs;
@@ -70,15 +66,88 @@ const SPI_HZ: u32 = 20_000_000;
 #[cfg(not(feature = "spi20"))]
 const SPI_HZ: u32 = display::SPI_MAX_HZ;
 
-/// Wait for keys / IMU / pair / Wi-Fi, or a scored target that needs paint.
-///
-/// `Err` means [`crate::targets::TARGET_VIEW`] fired. The display task
-/// owns SPI, so the walk only signals; we refresh here.
-async fn wait_nav_or_target<T>(nav: impl core::future::Future<Output = T>) -> Result<T, ()> {
-    match select(nav, crate::targets::TARGET_VIEW.wait()).await {
-        Either::First(value) => Ok(value),
-        Either::Second(()) => Err(()),
+/// Wait for a change to the current card's contents. Producers can signal
+/// during the BUSY await. Entering a card always samples its current values.
+async fn wait_for_card_change(scene: Scene) {
+    match scene {
+        Scene::Targets => crate::targets::TARGET_VIEW.wait().await,
+        #[cfg(feature = "pair")]
+        Scene::Pair => crate::pair::PAIR_VIEW.wait().await,
+        #[cfg(feature = "wifi")]
+        Scene::WifiSurvey | Scene::WifiAp => crate::wifi::WIFI_VIEW.wait().await,
+        _ => core::future::pending().await,
     }
+}
+
+/// The data the renderer needs for one card. Pair, Wi-Fi, and touch producers
+/// can keep updating their own state while Core 1 waits for a panel refresh.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Card {
+    /// Ferris title card.
+    Splash,
+    /// Monochrome geometry card.
+    Shapes,
+    /// Keys and power controls.
+    Legend,
+    /// Four gray swatches.
+    Tones,
+    /// Scored touch mark in the current page's coordinates.
+    Targets(TargetMark),
+    /// BLE instructions and the current pairing state.
+    #[cfg(feature = "pair")]
+    Pair(crate::pair::PairView),
+    /// Wi-Fi survey button and last displayed results.
+    #[cfg(feature = "wifi")]
+    WifiSurvey {
+        /// Whether the card offers STOP.
+        scanning: bool,
+        /// Counts and neighbors shown on the card.
+        data: Option<crate::wifi::WifiSurveyData>,
+    },
+    /// Hotspot button and displayed counters.
+    #[cfg(feature = "wifi")]
+    WifiAp(crate::wifi::WifiApStatus),
+}
+
+/// Card contents and IMU hold captured once for comparison, composition, and
+/// the paint receipt. The capture borrows no shared state across SPI or BUSY.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct CardView {
+    /// Page orientation used for rendering and target coordinates.
+    rotation: PageRotation,
+    /// Exact card data passed to the renderer.
+    card: Card,
+}
+
+impl CardView {
+    /// Copy the visible inputs for the requested scene before touching SPI2.
+    fn capture(scene: Scene, rotation: PageRotation) -> Self {
+        let card = match scene {
+            Scene::Splash => Card::Splash,
+            Scene::Shapes => Card::Shapes,
+            Scene::Legend => Card::Legend,
+            Scene::Tones => Card::Tones,
+            Scene::Targets => Card::Targets(crate::targets::current_mark(rotation)),
+            #[cfg(feature = "pair")]
+            Scene::Pair => Card::Pair(crate::pair::current_view()),
+            #[cfg(feature = "wifi")]
+            Scene::WifiSurvey => Card::WifiSurvey {
+                scanning: crate::wifi::wifi_mode() == crate::wifi::WifiMode::SurveyScanning,
+                data: crate::wifi::survey_data(),
+            },
+            #[cfg(feature = "wifi")]
+            Scene::WifiAp => Card::WifiAp(crate::wifi::ap_status()),
+        };
+        Self { rotation, card }
+    }
+}
+
+/// Display owner's controller configuration and last completed view.
+struct PaintState {
+    /// OTP configuration selected on the controller.
+    kind: RefreshKind,
+    /// Cleared before a write or standby transition. Set after a full BUSY pulse.
+    completed: PaintedView<CardView>,
 }
 
 /// Shared SPI pins for the panel (same bus as the card).
@@ -116,8 +185,8 @@ pub struct PanelParts {
 /// gray4 for splash, legend, tones, and pair; OTP 1-bit for
 /// shapes. Page Up 2 s enters panel standby and stays there until
 /// Page Up 1 s (resume) or Page Up 5 s (MCU sleep). Page Down 5 s
-/// paints Ferris, parks the panel, and drops the latch. `PAGE_ROTATION`
-/// always redraws the current scene. Default BLE advertises only while
+/// paints Ferris, parks the panel, and drops the latch. A new in-plane
+/// hold redraws the current card. Default BLE advertises only while
 /// `Scene::Pair` is showing; `--features remote-debug` also advertises
 /// on splash.
 #[embassy_executor::task]
@@ -181,7 +250,10 @@ pub async fn display_task(
     let mut rail = Some(rail);
     let mut scene = start;
     let mut rotation = start_rotation;
-    let mut kind = scene_kind(scene);
+    let mut paint = PaintState {
+        kind: scene_kind(scene),
+        completed: PaintedView::default(),
+    };
     #[cfg(feature = "pair")]
     crate::pair::set_visible(scene == Scene::Pair);
     #[cfg(feature = "pair")]
@@ -195,7 +267,7 @@ pub async fn display_task(
     driver
         .as_mut()
         .expect("panel driver")
-        .init(&kind.controller_config())
+        .init(&paint.kind.controller_config())
         .expect("panel init");
 
     let draw = DRAW.take();
@@ -207,13 +279,12 @@ pub async fn display_task(
         tx,
         scene,
         rotation,
-        &mut kind,
+        &mut paint,
     )
     .await;
 
     loop {
-        #[cfg(all(feature = "pair", feature = "wifi"))]
-        let e4 = match wait_nav_or_target(select(
+        let e4 = match select(
             select4(
                 crate::SCENE.wait(),
                 crate::PAGE_ROTATION.wait(),
@@ -223,213 +294,60 @@ pub async fn display_task(
                     crate::sleep::POWER_OFF_REQUEST.wait(),
                 ),
             ),
-            select(crate::pair::PAIR_VIEW.wait(), crate::wifi::WIFI_VIEW.wait()),
-        ))
+            wait_for_card_change(scene),
+        )
         .await
         {
-            Err(()) => {
-                if scene == Scene::Targets {
-                    refresh(
-                        driver.as_mut().expect("panel driver"),
-                        draw,
-                        tx,
-                        scene,
-                        rotation,
-                        &mut kind,
-                    )
-                    .await;
-                }
-                continue;
-            }
-            Ok(Either::First(e4)) => e4,
-            Ok(Either::Second(Either::First(()))) => {
-                // PIN / ok / fail arrived. Repaint only if the operator
-                // is already on the pair card so a key-walk stays put.
-                if scene == Scene::Pair {
-                    refresh(
-                        driver.as_mut().expect("panel driver"),
-                        draw,
-                        tx,
-                        scene,
-                        rotation,
-                        &mut kind,
-                    )
-                    .await;
-                }
-                continue;
-            }
-            Ok(Either::Second(Either::Second(()))) => {
-                if matches!(scene, Scene::WifiSurvey | Scene::WifiAp)
-                    && crate::wifi::state_rev() != 0
-                {
-                    refresh(
-                        driver.as_mut().expect("panel driver"),
-                        draw,
-                        tx,
-                        scene,
-                        rotation,
-                        &mut kind,
-                    )
-                    .await;
-                }
-                continue;
-            }
-        };
-        #[cfg(all(feature = "pair", not(feature = "wifi")))]
-        let e4 = match wait_nav_or_target(select(
-            select4(
-                crate::SCENE.wait(),
-                crate::PAGE_ROTATION.wait(),
-                crate::sleep::SLEEP_REQUEST.wait(),
-                select(
-                    crate::STANDBY_REQUEST.wait(),
-                    crate::sleep::POWER_OFF_REQUEST.wait(),
-                ),
-            ),
-            crate::pair::PAIR_VIEW.wait(),
-        ))
-        .await
-        {
-            Err(()) => {
-                if scene == Scene::Targets {
-                    refresh(
-                        driver.as_mut().expect("panel driver"),
-                        draw,
-                        tx,
-                        scene,
-                        rotation,
-                        &mut kind,
-                    )
-                    .await;
-                }
-                continue;
-            }
-            Ok(Either::First(e4)) => e4,
-            Ok(Either::Second(())) => {
-                if scene == Scene::Pair {
-                    refresh(
-                        driver.as_mut().expect("panel driver"),
-                        draw,
-                        tx,
-                        scene,
-                        rotation,
-                        &mut kind,
-                    )
-                    .await;
-                }
-                continue;
-            }
-        };
-        #[cfg(all(not(feature = "pair"), feature = "wifi"))]
-        let e4 = match wait_nav_or_target(select(
-            select4(
-                crate::SCENE.wait(),
-                crate::PAGE_ROTATION.wait(),
-                crate::sleep::SLEEP_REQUEST.wait(),
-                select(
-                    crate::STANDBY_REQUEST.wait(),
-                    crate::sleep::POWER_OFF_REQUEST.wait(),
-                ),
-            ),
-            crate::wifi::WIFI_VIEW.wait(),
-        ))
-        .await
-        {
-            Err(()) => {
-                if scene == Scene::Targets {
-                    refresh(
-                        driver.as_mut().expect("panel driver"),
-                        draw,
-                        tx,
-                        scene,
-                        rotation,
-                        &mut kind,
-                    )
-                    .await;
-                }
-                continue;
-            }
-            Ok(Either::First(e4)) => e4,
-            Ok(Either::Second(())) => {
-                if matches!(scene, Scene::WifiSurvey | Scene::WifiAp)
-                    && crate::wifi::state_rev() != 0
-                {
-                    refresh(
-                        driver.as_mut().expect("panel driver"),
-                        draw,
-                        tx,
-                        scene,
-                        rotation,
-                        &mut kind,
-                    )
-                    .await;
-                }
-                continue;
-            }
-        };
-        #[cfg(not(any(feature = "pair", feature = "wifi")))]
-        let e4 = match wait_nav_or_target(select4(
-            crate::SCENE.wait(),
-            crate::PAGE_ROTATION.wait(),
-            crate::sleep::SLEEP_REQUEST.wait(),
-            select(
-                crate::STANDBY_REQUEST.wait(),
-                crate::sleep::POWER_OFF_REQUEST.wait(),
-            ),
-        ))
-        .await
-        {
-            Ok(e4) => e4,
-            Err(()) => {
-                if scene == Scene::Targets {
-                    refresh(
-                        driver.as_mut().expect("panel driver"),
-                        draw,
-                        tx,
-                        scene,
-                        rotation,
-                        &mut kind,
-                    )
-                    .await;
-                }
+            Either::First(e4) => e4,
+            Either::Second(()) => {
+                refresh(
+                    driver.as_mut().expect("panel driver"),
+                    draw,
+                    tx,
+                    scene,
+                    rotation,
+                    &mut paint,
+                )
+                .await;
                 continue;
             }
         };
         match e4 {
             Either4::First(next) => {
-                scene = next;
-                #[cfg(feature = "pair")]
-                crate::pair::set_visible(scene == Scene::Pair);
-                #[cfg(feature = "pair")]
-                crate::pair::set_scene(scene);
-                #[cfg(feature = "wifi")]
-                crate::wifi::set_ui_scene(scene);
-                crate::targets::set_visible(scene == Scene::Targets);
+                if scene != next {
+                    scene = next;
+                    #[cfg(feature = "pair")]
+                    crate::pair::set_visible(scene == Scene::Pair);
+                    #[cfg(feature = "pair")]
+                    crate::pair::set_scene(scene);
+                    #[cfg(feature = "wifi")]
+                    crate::wifi::set_ui_scene(scene);
+                    crate::targets::set_visible(scene == Scene::Targets);
+                }
                 refresh(
                     driver.as_mut().expect("panel driver"),
                     draw,
                     tx,
                     scene,
                     rotation,
-                    &mut kind,
+                    &mut paint,
                 )
                 .await;
             }
             Either4::Second(next) => {
-                if next == rotation {
-                    continue;
+                if rotation != next {
+                    rotation = next;
+                    #[cfg(feature = "wifi")]
+                    crate::wifi::set_ui_rotation(rotation);
+                    crate::targets::set_rotation(rotation);
                 }
-                rotation = next;
-                #[cfg(feature = "wifi")]
-                crate::wifi::set_ui_rotation(rotation);
-                crate::targets::set_rotation(rotation);
                 refresh(
                     driver.as_mut().expect("panel driver"),
                     draw,
                     tx,
                     scene,
                     rotation,
-                    &mut kind,
+                    &mut paint,
                 )
                 .await;
             }
@@ -440,7 +358,7 @@ pub async fn display_task(
                     draw,
                     tx,
                     rotation,
-                    &mut kind,
+                    &mut paint,
                     false,
                 )
                 .await
@@ -457,7 +375,7 @@ pub async fn display_task(
                     tx,
                     scene,
                     rotation,
-                    &mut kind,
+                    &mut paint,
                 )
                 .await
                 {
@@ -472,7 +390,7 @@ pub async fn display_task(
                     draw,
                     tx,
                     rotation,
-                    &mut kind,
+                    &mut paint,
                     false,
                 )
                 .await
@@ -485,7 +403,7 @@ pub async fn display_task(
     }
 }
 
-/// Gray4 for splash, legend, tones, pair, and Wi-Fi; OTP 1-bit full for shapes.
+/// OTP gray4 for the cards, with OTP monochrome full refresh for shapes.
 ///
 /// The Ferris off-screen is [`Scene::Splash`]: [`paint_off_card`] forces gray4.
 fn scene_kind(scene: Scene) -> RefreshKind {
@@ -499,38 +417,45 @@ fn scene_kind(scene: Scene) -> RefreshKind {
     }
 }
 
-/// Re-init the controller when the OTP sequence changes, write planes,
-/// wait for BUSY, then print `scene=…` on UART.
+/// Paint a changed card and report it on UART after BUSY rises and falls.
+/// Reinitialize the SSD1677 when the OTP mode changes. SPI2 is available to
+/// storage during the BUSY await. A failed write or wait leaves the view
+/// eligible on the next request. Signals raised during the wait are handled
+/// by the display task after this paint finishes.
 async fn refresh<SPI, DC, RST, BUSY>(
     driver: &mut Ssd1677<SPI, DC, RST, BUSY, Delay, ssd1677_gray4::Active>,
     draw: &mut [u8; display::PLANE_BYTES],
     tx: &mut [u8; display::PLANE_BYTES],
     scene: Scene,
     rotation: PageRotation,
-    kind: &mut RefreshKind,
+    paint: &mut PaintState,
 ) where
     SPI: embedded_hal::spi::SpiDevice,
     DC: embedded_hal::digital::OutputPin,
     RST: embedded_hal::digital::OutputPin<Error = DC::Error>,
     BUSY: InputPin<Error = DC::Error> + Wait<Error = DC::Error>,
 {
+    let view = CardView::capture(scene, rotation);
+    if !paint.completed.begin(&view) {
+        return;
+    }
     let next = scene_kind(scene);
-    if next != *kind {
+    if next != paint.kind {
         if driver.init(&next.controller_config()).is_err() {
             println!("embassy-debug: epd re-init failed");
             return;
         }
-        *kind = next;
+        paint.kind = next;
     }
 
     match next {
         RefreshKind::Gray4 => {
-            if !write_gray4_scene(driver, draw, tx, scene, rotation) {
+            if !write_gray4_scene(driver, draw, tx, &view) {
                 return;
             }
         }
         RefreshKind::Full | RefreshKind::Partial => {
-            if !write_mono_scene(driver, draw, tx, scene, rotation) {
+            if !write_mono_scene(driver, draw, tx, rotation) {
                 return;
             }
         }
@@ -550,12 +475,13 @@ async fn refresh<SPI, DC, RST, BUSY>(
 
     match with_timeout(REFRESH_TIMEOUT, driver.wait_for_refresh_async()).await {
         Ok(Ok(())) => {
+            paint.completed.complete(view);
             emit(Event::Scene {
                 t_ms: now_ms(),
                 scene,
             });
-            if scene == Scene::Targets {
-                crate::targets::emit_show(rotation);
+            if let Card::Targets(mark) = view.card {
+                crate::targets::emit_show(mark);
             }
         }
         Ok(Err(_)) | Err(_) => println!("embassy-debug: epd busy timeout"),
@@ -618,7 +544,7 @@ async fn leave_for_sleep<SPI, DC, RST, BUSY>(
     draw: &mut [u8; display::PLANE_BYTES],
     tx: &mut [u8; display::PLANE_BYTES],
     rotation: PageRotation,
-    kind: &mut RefreshKind,
+    paint: &mut PaintState,
     from_standby: bool,
 ) -> Option<(
     Ssd1677<SPI, DC, RST, BUSY, Delay, ssd1677_gray4::Active>,
@@ -630,17 +556,18 @@ where
     RST: embedded_hal::digital::OutputPin<Error = DC::Error>,
     BUSY: InputPin<Error = DC::Error> + Wait<Error = DC::Error>,
 {
+    paint.completed.invalidate();
     #[cfg(feature = "pair")]
     crate::pair::set_visible(false);
     crate::targets::set_visible(false);
     crate::sleep::persist(Scene::Splash, rotation);
-    if from_standby && !wake_after_standby(&mut driver, kind) {
+    if from_standby && !wake_after_standby(&mut driver, &mut paint.kind) {
         println!("embassy-debug: off paint failed");
         crate::sleep::cancel_sleep_request();
         crate::sleep::leave_standby();
         return Some((driver, rail));
     }
-    if !paint_off_card(&mut driver, draw, tx, rotation, kind, true).await {
+    if !paint_off_card(&mut driver, draw, tx, rotation, &mut paint.kind, true).await {
         println!("embassy-debug: off paint failed");
         crate::sleep::cancel_sleep_request();
         crate::sleep::leave_standby();
@@ -663,7 +590,7 @@ async fn leave_for_power_off<SPI, DC, RST, BUSY>(
     draw: &mut [u8; display::PLANE_BYTES],
     tx: &mut [u8; display::PLANE_BYTES],
     rotation: PageRotation,
-    kind: &mut RefreshKind,
+    paint: &mut PaintState,
     from_standby: bool,
 ) -> Option<(
     Ssd1677<SPI, DC, RST, BUSY, Delay, ssd1677_gray4::Active>,
@@ -675,16 +602,17 @@ where
     RST: embedded_hal::digital::OutputPin<Error = DC::Error>,
     BUSY: InputPin<Error = DC::Error> + Wait<Error = DC::Error>,
 {
+    paint.completed.invalidate();
     #[cfg(feature = "pair")]
     crate::pair::set_visible(false);
     crate::targets::set_visible(false);
-    if from_standby && !wake_after_standby(&mut driver, kind) {
+    if from_standby && !wake_after_standby(&mut driver, &mut paint.kind) {
         println!("embassy-debug: off paint failed");
         crate::sleep::cancel_power_off_request();
         crate::sleep::leave_standby();
         return Some((driver, rail));
     }
-    if !paint_off_card(&mut driver, draw, tx, rotation, kind, false).await {
+    if !paint_off_card(&mut driver, draw, tx, rotation, &mut paint.kind, false).await {
         println!("embassy-debug: off paint failed");
         crate::sleep::cancel_power_off_request();
         crate::sleep::leave_standby();
@@ -710,7 +638,7 @@ async fn sit_standby<SPI, DC, RST, BUSY>(
     tx: &mut [u8; display::PLANE_BYTES],
     scene: Scene,
     rotation: PageRotation,
-    kind: &mut RefreshKind,
+    paint: &mut PaintState,
 ) -> Option<(
     Ssd1677<SPI, DC, RST, BUSY, Delay, ssd1677_gray4::Active>,
     EpdRail<Output<'static>, Enabled>,
@@ -721,6 +649,8 @@ where
     RST: embedded_hal::digital::OutputPin<Error = DC::Error>,
     BUSY: InputPin<Error = DC::Error> + Wait<Error = DC::Error>,
 {
+    // The next paint restores the panel after clock-off, even for the same card.
+    paint.completed.invalidate();
     if driver.standby().is_err() {
         println!("embassy-debug: epd standby failed");
         crate::sleep::leave_standby();
@@ -735,28 +665,26 @@ where
     .await
     {
         Either3::First(()) => {
-            resume_from_standby(&mut driver, draw, tx, scene, rotation, kind).await;
+            resume_from_standby(&mut driver, draw, tx, scene, rotation, paint).await;
             crate::sleep::leave_standby();
             Some((driver, rail))
         }
-        Either3::Second(()) => leave_for_sleep(driver, rail, draw, tx, rotation, kind, true).await,
+        Either3::Second(()) => leave_for_sleep(driver, rail, draw, tx, rotation, paint, true).await,
         Either3::Third(()) => {
-            leave_for_power_off(driver, rail, draw, tx, rotation, kind, true).await
+            leave_for_power_off(driver, rail, draw, tx, rotation, paint, true).await
         }
     }
 }
 
-/// Bring the panel back after [`Ssd1677::standby`] and redraw the card.
-///
-/// Stock `0xC0` and `ENABLE_CLOCK` left BUSY high on this glass. Fall
-/// back is RST + OTP `init` (`epd resume rst`).
+/// Restore the clock after [`Ssd1677::standby`] and force a paint. If the
+/// clock sequences fail to clear BUSY, pulse RST and reapply the OTP config.
 async fn resume_from_standby<SPI, DC, RST, BUSY>(
     driver: &mut Ssd1677<SPI, DC, RST, BUSY, Delay, ssd1677_gray4::Active>,
     draw: &mut [u8; display::PLANE_BYTES],
     tx: &mut [u8; display::PLANE_BYTES],
     scene: Scene,
     rotation: PageRotation,
-    kind: &mut RefreshKind,
+    paint: &mut PaintState,
 ) where
     SPI: embedded_hal::spi::SpiDevice,
     DC: embedded_hal::digital::OutputPin,
@@ -771,7 +699,7 @@ async fn resume_from_standby<SPI, DC, RST, BUSY>(
     print_busy(driver, "c0");
     if busy_cleared(driver, RESUME_POLL).await {
         emit(Event::Resumed { t_ms: now_ms() });
-        refresh(driver, draw, tx, scene, rotation, kind).await;
+        refresh(driver, draw, tx, scene, rotation, paint).await;
         return;
     }
     if driver
@@ -787,17 +715,17 @@ async fn resume_from_standby<SPI, DC, RST, BUSY>(
         if busy_cleared(driver, RESUME_POLL).await {
             println!("embassy-debug: epd resume clk");
             emit(Event::Resumed { t_ms: now_ms() });
-            refresh(driver, draw, tx, scene, rotation, kind).await;
+            refresh(driver, draw, tx, scene, rotation, paint).await;
             return;
         }
     }
     println!("embassy-debug: epd resume rst");
-    if driver.hardware_reset().is_err() || driver.init(&kind.controller_config()).is_err() {
+    if driver.hardware_reset().is_err() || driver.init(&paint.kind.controller_config()).is_err() {
         println!("embassy-debug: epd re-init failed");
         return;
     }
     emit(Event::Resumed { t_ms: now_ms() });
-    refresh(driver, draw, tx, scene, rotation, kind).await;
+    refresh(driver, draw, tx, scene, rotation, paint).await;
 }
 
 /// RST + OTP init so a clock-off panel can take a Ferris frame.
@@ -908,18 +836,13 @@ fn park_panel<SPI, DC, RST, BUSY>(
     crate::sleep::hold_output(&mut pin);
     core::mem::forget(pin);
 }
-/// Draw a 1-bit page, rotate 180°, then write both RAM planes
-/// (second plane cleared).
-///
-/// `rotation` selects the page axes; [`draw_shapes`] maps through
-/// [`View::from_hold`](seeed_reterminal_sticky::view::View::from_hold). Do not
-/// `mirror_x_plane` here: that reverse_bits each byte along panel X,
-/// which is up/down on the USB-down page and flips 8-pixel-tall bands.
+/// Draw the monochrome shapes in page space, rotate 180°, and write both
+/// SSD1677 planes over SPI2. The second plane is cleared. Report a failed
+/// rotation or write so the caller stops before master activation.
 fn write_mono_scene<SPI, DC, RST, BUSY, DELAY>(
     driver: &mut Ssd1677<SPI, DC, RST, BUSY, DELAY, ssd1677_gray4::Active>,
     draw: &mut [u8; display::PLANE_BYTES],
     tx: &mut [u8; display::PLANE_BYTES],
-    scene: Scene,
     rotation: PageRotation,
 ) -> bool
 where
@@ -929,14 +852,7 @@ where
     BUSY: InputPin<Error = DC::Error>,
     DELAY: embedded_hal::delay::DelayNs,
 {
-    match scene {
-        Scene::Shapes => draw_shapes(draw, rotation),
-        Scene::Splash | Scene::Legend | Scene::Tones | Scene::Targets => {}
-        #[cfg(feature = "pair")]
-        Scene::Pair => {}
-        #[cfg(feature = "wifi")]
-        Scene::WifiSurvey | Scene::WifiAp => {}
-    }
+    draw_shapes(draw, rotation);
     if rotate180_mono(draw, display::WIDTH as usize, display::HEIGHT as usize, tx).is_err() {
         println!("embassy-debug: epd rotate failed");
         return false;
@@ -959,14 +875,14 @@ where
     true
 }
 
-/// Splash, legend, tones, pair, or Wi-Fi. Gray4 pixels are already 180°-aware
-/// in [`crate::draw`]. No `mirror_x_plane` — see [`write_mono_scene`].
+/// Compose both gray4 planes from a captured card and write them over SPI2.
+/// [`crate::draw`] applies the 180° rotation while composing. A failed write
+/// keeps the caller from activating a partially loaded frame.
 fn write_gray4_scene<SPI, DC, RST, BUSY, DELAY>(
     driver: &mut Ssd1677<SPI, DC, RST, BUSY, DELAY, ssd1677_gray4::Active>,
     bw: &mut [u8; display::PLANE_BYTES],
     red: &mut [u8; display::PLANE_BYTES],
-    scene: Scene,
-    rotation: PageRotation,
+    view: &CardView,
 ) -> bool
 where
     SPI: embedded_hal::spi::SpiDevice,
@@ -975,18 +891,19 @@ where
     BUSY: InputPin<Error = DC::Error>,
     DELAY: embedded_hal::delay::DelayNs,
 {
-    match scene {
-        Scene::Splash => draw_splash(bw, red, rotation),
-        Scene::Legend => draw_legend(bw, red, rotation),
-        Scene::Tones => draw_tones(bw, red, rotation),
-        Scene::Targets => draw_targets(bw, red, rotation),
+    let rotation = view.rotation;
+    match view.card {
+        Card::Splash => draw_splash(bw, red, rotation),
+        Card::Legend => draw_legend(bw, red, rotation),
+        Card::Tones => draw_tones(bw, red, rotation),
+        Card::Targets(mark) => draw_targets(bw, red, rotation, mark),
         #[cfg(feature = "pair")]
-        Scene::Pair => draw_pair(bw, red, rotation),
+        Card::Pair(pair) => draw_pair(bw, red, rotation, pair),
         #[cfg(feature = "wifi")]
-        Scene::WifiSurvey => draw_wifi_survey(bw, red, rotation),
+        Card::WifiSurvey { scanning, data } => draw_wifi_survey(bw, red, rotation, scanning, data),
         #[cfg(feature = "wifi")]
-        Scene::WifiAp => draw_wifi_ap(bw, red, rotation),
-        Scene::Shapes => {}
+        Card::WifiAp(status) => draw_wifi_ap(bw, red, rotation, status),
+        Card::Shapes => unreachable!("shapes use monochrome composition"),
     }
 
     // `red` lives in the caller’s `tx` buffer; that is compose, not

@@ -237,7 +237,7 @@ Factory firmware also ACKs the PDM microphone and SD slot.
 | GPIO, I2C, SPI, part numbers | [references/pin-map.md](references/pin-map.md) |
 | Latch, charger, deep-sleep rails | [references/power-and-sleep.md](references/power-and-sleep.md) |
 | Draw a button and hit-test it the first time | [references/draw-and-touch.md](references/draw-and-touch.md) |
-| Panel, orientation, framebuffer | [references/display.md](references/display.md) |
+| Panel, orientation, framebuffer, refresh verification | [references/display.md](references/display.md) |
 | GT911 address and coordinate map | [references/touch.md](references/touch.md) |
 | IMU axes, RTC, gauge, SHT40, mic | [references/sensors.md](references/sensors.md) |
 | Buttons, buzzer, SD, USB-C | [references/input-storage.md](references/input-storage.md) |

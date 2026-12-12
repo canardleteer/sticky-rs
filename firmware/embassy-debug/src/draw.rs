@@ -28,7 +28,7 @@
 
 use core::fmt::Write;
 
-use embassy_debug::TargetKind;
+use embassy_debug::{TargetKind, TargetMark};
 use embassy_time::Instant;
 use embedded_graphics::mono_font::ascii::FONT_10X20;
 use embedded_graphics::mono_font::MonoTextStyle;
@@ -307,15 +307,18 @@ pub(crate) fn draw_tones(bw: &mut [u8], red: &mut [u8], rotation: PageRotation) 
 /// Touch-validation card: one page-space mark at a time.
 ///
 /// Dots are a filled disk plus a ring. Slides are a midline bar.
-/// Geometry comes from [`crate::targets::current_mark`] so portrait
-/// 480×800 and landscape 800×480 share fractions, not a fixed table.
+/// The display task supplies a captured mark in page pixels for `rotation`.
 /// Completing the walk does not clear to white — the next paint is
 /// the centre dot again.
-pub(crate) fn draw_targets(bw: &mut [u8], red: &mut [u8], rotation: PageRotation) {
+pub(crate) fn draw_targets(
+    bw: &mut [u8],
+    red: &mut [u8],
+    rotation: PageRotation,
+    mark: TargetMark,
+) {
     clear_gray(bw, red, gray::WHITE, rotation);
     let (page_w, page_h) = rotation.page_size();
     let cx = i32::from(page_w) / 2;
-    let mark = crate::targets::current_mark(rotation);
     let style = MonoTextStyle::new(&FONT_10X20, BinaryColor::On);
     let _ = Text::with_alignment(
         "TOUCH VALIDATION",
@@ -384,15 +387,20 @@ pub(crate) fn draw_targets(bw: &mut [u8], red: &mut [u8], rotation: PageRotation
 /// digit boxes — not a fake PIN. Digits appear only after UART
 /// `pair pin=`. [`FONT_10X20`] in page pixels (no 3× glyph scale) so
 /// the how-to still fits landscape 800×480. Tokens stay
-/// [`embassy_debug::PairFailWhy::as_str`].
+/// [`embassy_debug::PairFailWhy::as_str`]. The display task supplies the
+/// captured BLE view used to decide whether to paint.
 #[cfg(feature = "pair")]
-pub(crate) fn draw_pair(bw: &mut [u8], red: &mut [u8], rotation: PageRotation) {
-    use crate::pair::{current_view, PairView};
+pub(crate) fn draw_pair(
+    bw: &mut [u8],
+    red: &mut [u8],
+    rotation: PageRotation,
+    view: crate::pair::PairView,
+) {
+    use crate::pair::PairView;
     use embassy_debug::PAIR_ADV_NAME;
 
     clear_gray(bw, red, gray::WHITE, rotation);
     let layout = PairLayout::for_rotation(rotation);
-    let view = current_view();
 
     // Frames first so later text is not under-stroked.
     fill_rect_gray(
@@ -702,17 +710,20 @@ pub(crate) fn draw_pair(bw: &mut [u8], red: &mut [u8], rotation: PageRotation) {
 
 /// Channel survey card: histogram, top APs, `[ START/STOP SURVEY ]`.
 ///
-/// Neighbor SSIDs stay on this card. UART is counts only.
+/// Render the captured scan state and results. Neighbor SSIDs stay on the
+/// card. UART reports counts.
 #[cfg(feature = "wifi")]
-pub(crate) fn draw_wifi_survey(bw: &mut [u8], red: &mut [u8], rotation: PageRotation) {
-    use crate::wifi::{survey_data, wifi_mode, WifiMode};
-
+pub(crate) fn draw_wifi_survey(
+    bw: &mut [u8],
+    red: &mut [u8],
+    rotation: PageRotation,
+    scanning: bool,
+    data: Option<crate::wifi::WifiSurveyData>,
+) {
     clear_gray(bw, red, gray::WHITE, rotation);
     let (page_w, page_h) = rotation.page_size();
     let cx = i32::from(page_w / 2);
     let style = MonoTextStyle::new(&FONT_10X20, BinaryColor::On);
-    let scanning = wifi_mode() == WifiMode::SurveyScanning;
-    let data = survey_data();
     let (bx, by, bw_btn, bh_btn) = wifi_action_rect(rotation);
 
     stroke_rect_gray(
@@ -798,17 +809,20 @@ pub(crate) fn draw_wifi_survey(bw: &mut [u8], red: &mut [u8], rotation: PageRota
 }
 
 /// SoftAP card: fixed SSID/pass/URL, client and HTTP counts, START/STOP.
+/// Use the same captured status for labels and counts throughout composition.
 #[cfg(feature = "wifi")]
-pub(crate) fn draw_wifi_ap(bw: &mut [u8], red: &mut [u8], rotation: PageRotation) {
-    use crate::wifi::{ap_status, wifi_mode, WifiMode};
+pub(crate) fn draw_wifi_ap(
+    bw: &mut [u8],
+    red: &mut [u8],
+    rotation: PageRotation,
+    status: crate::wifi::WifiApStatus,
+) {
     use embassy_debug::{AP_IP_STR, AP_PASSWORD, AP_SSID};
 
     clear_gray(bw, red, gray::WHITE, rotation);
     let (page_w, page_h) = rotation.page_size();
     let cx = i32::from(page_w / 2);
     let style = MonoTextStyle::new(&FONT_10X20, BinaryColor::On);
-    let status = ap_status();
-    let hot = wifi_mode() == WifiMode::Hotspot || status.active;
     let (bx, by, bw_btn, bh_btn) = wifi_action_rect(rotation);
 
     stroke_rect_gray(
@@ -880,7 +894,7 @@ pub(crate) fn draw_wifi_ap(bw: &mut [u8], red: &mut [u8], rotation: PageRotation
             .draw(&mut ink);
     }
 
-    let label = if hot {
+    let label = if status.show_stop {
         "[ STOP HOTSPOT ]"
     } else {
         "[ START HOTSPOT ]"

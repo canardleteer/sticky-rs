@@ -1,12 +1,8 @@
 # Draw and hit-test the first time
 
-How to put a button on this glass and tap it. Algebra and sit UART
-stay in [touch.md](touch.md) and [display.md](display.md). Use this
-page to pick a path, then stay in one coordinate space.
-
-Four spaces type-check as a `u16` pair unless you use the board
-crate types (`DigitizerSample`, `FramebufferPoint`, `GlassPoint`,
-`PagePoint`). Mixing any two is the first-sit miss.
+Choose a draw and hit-test path and use the board's typed coordinates
+throughout. The [touch transform](touch.md) and [display map](display.md)
+define each conversion.
 
 | Space | Type | What it is |
 | --- | --- | --- |
@@ -52,8 +48,7 @@ Use when cards stay upright in the four in-plane holds.
    Worked example: embassy-debug START is portrait
    `(50, page_h-150, page_w-100, 90)` slop 10; landscape
    `(80, page_h-100, page_w-160, 72)` slop 20.
-   The in-tree sit is `scene=targets` (page-space dots and
-   slides; UART `target show|hit|miss|loop`).
+   Verify the map on `scene=targets` using page-space dots and slides.
 
 ## What not to do
 
@@ -63,22 +58,10 @@ Use when cards stay upright in the four in-plane holds.
 - Do not invent a default 105-byte LUT.
 - Do not treat official `begin(800, 480)` as silicon width.
 
-## Note (first START miss)
+## Verify the map
 
-A 2026-09-04 sit printed `p0=679,189` while `imu=Portrait0` and
-`touch n=1` with no radio. Those glass digits are not START.
-Undo 180° (`FramebufferPoint` `(120, 290)`) then page ≈
-`(189, 679)`, which is the strip.
-
-## Note (targets top-left miss)
-
-A 2026-09-08 `scene=targets` sit, `imu=Portrait0`, tapped the
-visible top-left disk (`p0=73,399`) and printed
-`page=399,73 expect=80,80` (miss, ~320 px). That is a page
-mirror X. The centre disk still scored (`page=225,399
-expect=240,400`) because it sits on the midline. Wi-Fi START
-is wide enough that the same mirror still hit the strip.
-Portrait gray4 hit-test now flips Y. Same-day reflash,
-`imu=Portrait0`: all five dots hit (top-left `page=76,76
-expect=80,80 d=5`), then `slide_x span=397`, `slide_y span=717`,
-`target loop`. Other in-plane holds are not in that listen.
+- In portrait, tap a corner target as well as the center. A left/right
+  mirror can land on the center and still miss the corner. Check the
+  framebuffer Y flip before converting to page pixels.
+- In landscape, tap the visible control and then the opposite edge. Expect
+  a hit only on the ink. Use one OTP-rotated framebuffer for each hold.

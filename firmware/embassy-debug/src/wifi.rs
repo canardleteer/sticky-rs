@@ -718,10 +718,8 @@ async fn wifi_manager_task(mut controller: WifiController<'static>) {
                 });
                 request_paint();
 
-                // Hold one subscriber for the session. Recreating
-                // `wait_for_access_point_connected_event_async` drops
-                // events in the gap (2026-09-04: join counted, leave
-                // never printed `wifi_ap` / glass stayed at 1).
+                // Keep one subscriber throughout the SoftAP session so it
+                // receives station changes between task polls.
                 let leave_cmd = match controller.subscribe() {
                     Ok(mut events) => drive_hotspot_events(&mut events).await,
                     Err(_) => {

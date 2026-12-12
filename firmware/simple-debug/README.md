@@ -88,12 +88,10 @@ lines, and any `sd_cd` edge if you used the slot. Fail: hang,
 panic, or `sht none` / `rtc none` every second while the other
 sensor-bus ACKs at boot still printed.
 
-On a physical unit: `sht t` ~28900 / `rh` ~27900 (one room), `rtc` seconds
-tick with `vl=0`. `gt911 st=0x00` / `int=1` with no `contacts=` is
-the **only** simple-debug touch result so far, including every
-attended `learn-uart` `gt911_contacts` step. Use embassy-debug
-INT-low address select for a finger line
-([touch.md](../../.agents/skills/seeed-sticky-hardware/references/touch.md#on-a-physical-unit-embassy-debug)).
+Expect temperature and humidity readings and advancing RTC seconds with
+`vl=0`. If GT911 ACKs but `st=0x00` stays idle during taps, use the Embassy
+INT-low address sequence to verify contacts.
+[Touch bring-up](../../.agents/skills/seeed-sticky-hardware/references/touch.md#on-a-physical-unit-embassy-debug)
 
 Agent / toolchain:
 

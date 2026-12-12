@@ -69,7 +69,7 @@ The buzzer (GPIO48) has **no** hole on this diagram; it is internal.
 
 Hardware Overview Resources also publish
 [sticky_case_simple.stl](https://files.seeedstudio.com/wiki/reterminal_sticky/res/sticky_case_simple.stl)
-(Faulince Huang, CDN last-modified 2026-08-20). That file is a 3D
+(Faulince Huang). That file is a 3D
 casing mesh, not a pinout and not a schematic. Accessory stands linked
 from the same page are third-party.
 

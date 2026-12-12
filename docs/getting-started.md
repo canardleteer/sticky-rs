@@ -54,9 +54,9 @@ There is no Cargo `runner`, so `cargo run` cannot flash.
 
 ## The workspace (host, no special toolchain)
 
-Use Rust 1.100 or newer. Firmware cross-builds use the ESP Rust 1.100.0.0
-toolchain; [CRATES.md](CRATES.md) records the released ESP stack and
-pinned BLE crypto providers.
+Use a Rust toolchain that meets `workspace.package.rust-version` in the
+[workspace manifest](../Cargo.toml). The [CI workflow](../.github/workflows/ci.yml)
+specifies the host and firmware toolchains used for the gate.
 
 ```shell
 cargo test --locked
@@ -81,9 +81,12 @@ Xtensa is not an upstream rustc target. `simple-debug` is blocking `esp-hal`
 only. `embassy-debug` uses `esp-rtos` / Embassy. Build from the **repo
 root** — there is no per-image `.cargo/config.toml`.
 
+Use the version from the Xtensa setup step in the
+[CI workflow](../.github/workflows/ci.yml) for `<esp-rust-version>`.
+
 ```shell
 cargo install espup --locked
-espup install --toolchain-version 1.100.0.0 --targets esp32s3
+espup install --toolchain-version '<esp-rust-version>' --targets esp32s3
 . "$HOME/export-esp.sh"
 ```
 
@@ -176,11 +179,9 @@ not flash a leftover ELF. (`esp_app_desc!()` is required; do not
 
 ## Troubleshooting
 
-Three failure modes look like a code bug and are not:
-
-| Symptom | Cause |
+| Symptom | What to check |
 | --- | --- |
-| `esp-hal@1.3.0 requires rustc 1.100.0` | Install the ESP Rust `1.100.0.0` toolchain from the steps above and source the export script. |
+| Cargo reports that `esp-hal` requires a newer compiler | Install the ESP Rust toolchain from the steps above and source the export script. |
 | `linker 'xtensa-esp32s3-elf-gcc' not found` | `. $HOME/export-esp.sh` was not sourced in this shell |
 | `none of the selected packages contains this feature: operator` | Host `cargo build --features operator` (crate `simple-debug`). Pass `-p simple-debug-fw` or use `cargo xtask build-fw simple-debug --features operator` |
 | `cannot find module or crate xtensa_lx` (`esp-sync`) | Built without `--target xtensa-esp32s3-none-elf` and `-Zbuild-std=core,alloc`. Use `cargo xtask build-fw`. Ignore a leftover ELF from a failed `cargo` |

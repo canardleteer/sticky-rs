@@ -10,7 +10,6 @@ of **where features sit on the enclosure**, not a pinout and not a schematic.
 | Upstream image | https://files.seeedstudio.com/wiki/reterminal_sticky/img/quick_start/appearance_en.png |
 | Format | PNG, 755 × 1149, 8-bit RGBA |
 | SHA-256 | `735c8a749a400a17bf226e2c107029209dbe14888b321886307d1c1e06f2ae2f` |
-| Vendored on | 2026-08-28 |
 | Copyright | Seeed Studio (Quick Start wiki art). Vendored for offline agent use. |
 
 Re-fetch (do not invent a substitute URL):

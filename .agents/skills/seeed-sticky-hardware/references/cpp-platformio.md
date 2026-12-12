@@ -13,7 +13,7 @@ firmware catalog: [catalog.md](catalog.md).
 
 | Tree | Role |
 | --- | --- |
-| Official `Sticky_dashboard_demo` / `Sticky_peripheral_demo` | Vendor ESP-IDF v5.4 zips (CDN 2026-08). Official `pin_config.h` and sequences. [Official ESP-IDF demos](#official-esp-idf-demos) |
+| Official `Sticky_dashboard_demo` / `Sticky_peripheral_demo` | Vendor ESP-IDF archives with `pin_config.h` and initialization sequences. [Official ESP-IDF demos](#official-esp-idf-demos) |
 | Factory `reterminal_template` 1.1.0 | **Measured** on hardware — [measure.md](measure.md) |
 | `reTerminal_Sticky_Bunny` (PlatformIO, ESP-IDF 5.4.1) | Sequences confirmed on a physical unit: latch, 10 MHz SPI, display/touch, IMU, sleep |
 | FreeInk SDK `FREEINK_DEVICE_STICKY` / CrossPoint | Compiled `BoardProfile STICKY`; some items still pending |
@@ -22,8 +22,7 @@ firmware catalog: [catalog.md](catalog.md).
 
 ## Official ESP-IDF demos
 
-Seeed’s three ESP-IDF guides walk the same dashboard zip (not the
-still-404 `OSHW-reTerminal-Sticky` git):
+Seeed's three ESP-IDF guides cover the dashboard archive.
 [basics](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-basics/),
 [pages](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-pages/),
 [refresh](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/).

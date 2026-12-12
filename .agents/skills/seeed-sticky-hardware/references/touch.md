@@ -50,9 +50,8 @@ Mapping on a physical unit (both 7-bit addresses ACK on this unit):
 INT=0 → `0x5D` delivered contacts (`touch n=5`). INT=1 → `0x14`
 ACKed; an init `StatusWrite::Clear` path stayed at `st=0x00`. Probe
 the address the dance selected. Do not silently flip
-`addresses::GT911_PRIMARY` (`0x14`). The 2026.8.2 Playground YAML
-hard-codes the ESPHome `gt911` component at `0x5D` (INT GPIO21, RST
-GPIO41, touch bus 100 kHz) and does not probe `0x14`.
+`addresses::GT911_PRIMARY` (`0x14`). The
+[ESPHome Playground recipe](cpp-platformio.md#esphome) selects `0x5D`.
 
 I2C must stay at or below **400 kbps** (Rev.09 §6.1). embassy-debug
 uses that cap. simple-debug uses 100 kHz (inside the cap).
@@ -112,111 +111,53 @@ count. embassy-debug prints the same token when
 
 ## On a physical unit (embassy-debug)
 
-2026-08-30, default embassy-debug. Rev.09 §6.1 INT-low first,
-`I2C_MAX_HZ`, `Register::Points` at `POINT_X_OFFSET`. Boot token:
-`gt911 addr dance`.
+Use INT low during reset to select `SlaveAddress::PairBaBb` (`0x5D`).
+With that sequence, `0x5D` ACKed, `0x14` NAKed, and the register poll
+reported up to five contacts with `gt911 st=0x85`. With INT high,
+`0x14` ACKed but the Status-clear path stayed at `st=0x00`. Check the
+reset sequence when I2C responds but no contacts arrive.
 
-- INT=0: `SlaveAddress::PairBaBb` **ACK** (`0x5d`), `Pair28_29` NAK.
-- First heartbeat `gt911 st=0x80` (ready, count 0).
-- Attended taps: `touch n=1` … `touch n=0`, then `n=2`, then **`n=5`**
-  with `gt911 st=0x85`. This FPC delivers the silicon max (Rev.09 §1).
-
-INT-high + init `StatusWrite::Clear` + 100 kHz ACKed `0x14` and stayed
-at `st=0x00` with no `touch n=`. simple-debug operator
-`gt911_contacts` timed out the same way. That was the dance, not a
-dead panel.
-
-Power the rail **before** this dance. Point data starts at **byte 0** (no
-track-id prefix).
-
-Board sleep cuts the rail: hold `TOUCH_EN` and `TOUCH_RST` low. Touch-to-wake
-is off whenever the rail is off. Do not mix that with the datasheet I2C Sleep
-sequence above unless the rail stays up.
+Enable the rail before reset and leave INT floating after address select.
+Point data starts at byte zero. The board holds `TOUCH_EN` and `TOUCH_RST`
+low during sleep. Touch wake requires a powered sensor.
 
 ## Sensor resolution
 
-Hardware reports **480×800**. If the resolution register is junk, keep
-controller config and map in software as 480×800. Do not rewrite GT911 config
-RAM just to pretend the sensor is 800×480. Rev.09 §8.4 (Stationary
-Configuration) is a host-to-chip parameter lock, not a license to invent a
-186-byte table. Tx channel order also has to match the sensor (§5.2); that
-is module programming, not an MCU guess.
+Hardware reports **480×800**. Keep that geometry in the software map when
+the resolution register is invalid. Preserve the sensor's existing config
+RAM and sensor-specific channel order.
 
 ## Coordinate transform (on a physical unit)
 
-First-time recipe (which space to draw and hit-test):
-[draw-and-touch.md](draw-and-touch.md). Keep the four-step
-algebra here.
+Use the [draw and hit-test guide](draw-and-touch.md) to choose coordinate spaces.
+The GT911 sample `(cx, cy)` is portrait 480×800. The official dashboard's
+`GT911::begin(800, 480)` sets the landscape software canvas. Its driver reads
+the sensor dimensions from `0x8146` and applies `mapCoord` before
+`transform_touch_coordinate` evaluates the mapped point.
 
-The GT911 sample `(cx, cy)` is **portrait 480×800**, not panel 800×480.
-A host map that scaled **raw** `cx` as if the range were 800 compressed
-the keys axis: glass corners next to the keys printed `y≈195`
-(2026-08-30 sit, USB-C down).
-
-Official `Sticky_dashboard_demo` is a **software-map** convention, not a
-claim the silicon is 800 wide. `GT911::begin(800, 480)` is the landscape
-canvas. `readResolution()` still reads `0x8146` and logs
-`sensor=%ux%u map=%ux%u`. `read_points` then `mapCoord` raw → 800×480.
-`transform_touch_coordinate` comments “portrait-oriented” and scales
-those already-mapped points with 800 as the X source. Do not apply that
-second scale to raw samples. Official UI only needs swipe direction; we
-have not corner-sat their full stack on glass.
-
-Map that sample onto the pre-rotation 800×480 canvas, then undo the
-display’s 180° transmit rotation.
-
-`W=800`, `H=480`, `Pw=480`, `Ph=800`; `scale` is rounded integer map:
+Map raw samples to the pre-rotation canvas and derive glass coordinates
+separately. Set `W=800`, `H=480`, `Pw=480`, and `Ph=800`, using rounded
+integer scaling from the input end point to the output end point.
 
 1. `fb_x = scale(min(cy, Ph-1), Ph-1, W-1)`
 2. `fb_y = scale(min(cx, Pw-1), Pw-1, H-1)`
 3. `sx = W - fb_x - 1`
 4. `sy = H - fb_y - 1`
 
-USB-C down, keys on the right: `(0, 0)` → near USB, away from keys
-`(799, 479)`; `(479, 0)` → near USB, next to keys `(799, 0)`;
-`(0, 799)` → far USB, away from keys `(0, 479)`; `(479, 799)` → far
-USB, next to keys `(0, 0)`. If display rotation changes, this
-transform must change with it.
+| GT911 sample | Glass point with USB-C down and keys on the right |
+| --- | --- |
+| `(0, 0)` | Near USB, away from keys `(799, 479)` |
+| `(479, 0)` | Near USB, next to keys `(799, 0)` |
+| `(0, 799)` | Far from USB and keys `(0, 479)` |
+| `(479, 799)` | Far from USB, next to keys `(0, 0)` |
 
-After mapping, UART `p0=` is **glass** (`to_screen`, steps 3–4).
-Gray4 embassy-debug ink is the **pre-rotation canvas**
-(`View::map_draw` / `page_to_framebuffer`, same space as
-`to_framebuffer` / steps 1–2). `View::native` is that canvas with
-no extra rotation. IMU-page hit-test uses `View::from_hold` then
-`map_touch_framebuffer` (portrait flip Y / page mirror X; gray4 OTP
-180° on both landscape holds), not UART `p0=` / `to_screen`.
-A first Wi-Fi-card sit
-(2026-09-04) printed `scene=wifi_survey` / `scene=wifi_ap` and
-START taps (`p0=679,189` while `imu=Portrait0`) with no
-`wifi_survey` / `wifi_ap` line: those glass coords mapped to the
-**top** of the portrait page. Undo the transmit 180°
-(`fx,fy = (799-sx, 479-sy)`) and the same tap is the START
-button (`page ≈ 189,679`). Landscape holds use the same canvas
-then `framebuffer_to_page`, **and** the OTP `set_gray` 180° of
-that canvas (`(W-1-fx, H-1-fy)`). Landscape
-`page_to_framebuffer` is mirror-X only (LTR Latin, 2026-08-30);
-gray4 then writes 180°, so a tap on the visible START maps to
-the complement of the page strip. Landscape0 hit-test uses
-only that OTP 180° canvas; Landscape180 uses the same OTP
-180° (2026-09-05 USB-C-left sit: visible START missed and the
-USB-C-right strip fired until this matched; later same day,
-visible `p0=339,77` / `page=339,402 hit=1` started SoftAP,
-ghost `p0=341,409` / `page=341,70 hit=0`). Do not OR both: a
-2026-09-04 `wifi_ap` sit toggled
-the empty opposite side. Do not apply the Landscape0 180°
-on portrait: that is the `p0=679,189` miss. Portrait still
-flips Y: a 2026-09-08 `scene=targets` `imu=Portrait0` sit
-tapped the visible top-left disk (`p0=73,399`) and printed
-`page=399,73 expect=80,80` until that flip. Same-day reflash
-completed the Portrait0 walk (`d=5` on that disk, both slides,
-`target loop`). Prefer the raw
-GT911 sample through
-`to_framebuffer`, not an undo of UART `p0=`. 2026-08-30,
-default embassy-debug
-after the corner map: finger-pad taps near the ink corners (in
-one sample) printed first `p0=` `795,470`, `795,4`, `4,475`,
-`4,4`. Mid-axis slides before the 480×800 map had keys-side
-`y≈195`; after that map those same keys-side pads sat at `y≈4`.
+UART `p0=` uses `to_screen` (glass). Native hit testing uses
+`to_framebuffer`. For a rotated page, use `View::from_hold` and
+`map_touch_framebuffer`, which applies `gray4_touch_framebuffer` before
+`framebuffer_to_page`. Portrait flips framebuffer Y, which mirrors X in
+page space. Both landscape holds use a single 180° framebuffer transform.
 
-Polling rate, tap slop, and stuck-contact recovery are software policy, not
-hardware. Re-run the reset/address sequence if the controller stops ACKing.
+Check orientation at the corners and tap the opposite side of a visible
+button to check for a false hit. Polling rate, tap slop, and stuck-contact
+recovery are application policies. Re-run the reset and address sequence if
+the controller stops responding.

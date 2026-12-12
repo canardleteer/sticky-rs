@@ -1320,15 +1320,10 @@ fn wifi_action_hit_rect(rotation: PageRotation) -> HitRect {
 
 /// True when a **pre-rotation framebuffer** tap lands in START/STOP.
 ///
-/// Pass [`seeed_reterminal_sticky::touch::to_framebuffer`] (raw GT911),
-/// not UART `p0=` / [`seeed_reterminal_sticky::touch::to_screen`].
-/// Those glass digits type as [`seeed_reterminal_sticky::GlassPoint`];
-/// this helper takes a canvas pair and hands it to
-/// [`View::hit_framebuffer`]. Both landscape holds use only the OTP
-/// [`set_gray`] 180°; portrait flip Y (page mirror X). Do not OR both
-/// (empty opposite side toggled on a 2026-09-04 `wifi_ap` sit;
-/// USB-C-left fired the USB-C-right strip on 2026-09-05 until
-/// Landscape180 used the same OTP 180°).
+/// Pass the raw GT911 sample through [`seeed_reterminal_sticky::touch::to_framebuffer`].
+/// [`View::hit_framebuffer`] maps that point to the button's page rectangle.
+/// It flips framebuffer Y in portrait and uses one OTP 180° transform for
+/// each landscape hold. The opposite edge stays outside the active strip.
 #[cfg(feature = "wifi")]
 pub(crate) fn wifi_action_hit(fx: u16, fy: u16, rotation: PageRotation) -> bool {
     hold_view(rotation).hit_framebuffer(

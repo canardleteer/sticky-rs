@@ -108,13 +108,13 @@ static BEEPS: Channel<CriticalSectionRawMutex, Beep, 4> = Channel::new();
 /// Atomic count of UART events discarded when the bounded queue was full.
 static DROPPED: AtomicU32 = AtomicU32::new(0);
 
-/// Retain the five-frame RX queue from esp-radio 1.0.0-beta.1 for internal RAM.
+/// Bound the Wi-Fi receive queue's use of internal RAM.
 #[cfg(any(feature = "radio", feature = "wifi"))]
 const WIFI_RX_QUEUE_SIZE: usize = 5;
-/// Retain the three in-flight TX frames from the same release.
+/// Limit the number of in-flight Wi-Fi frames using driver TX buffers.
 #[cfg(any(feature = "radio", feature = "wifi"))]
 const WIFI_TX_QUEUE_SIZE: usize = 3;
-/// Retain the previous 5 dBm Wi-Fi limit, in the driver's quarter-dBm units.
+/// Cap the on-board Wi-Fi radio at 5 dBm in the driver's quarter-dBm units.
 #[cfg(any(feature = "radio", feature = "wifi"))]
 const WIFI_MAX_TX_POWER: i8 = 20;
 

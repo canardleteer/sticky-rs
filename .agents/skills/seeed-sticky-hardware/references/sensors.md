@@ -30,18 +30,12 @@ glass facing you, USB-C on the bottom short edge is portrait):
 | +Z | — | Face up |
 | −Z | — | Face down |
 
-A ~0.70 g threshold on the dominant axis classified placement. UART learning
-firmware classified **FaceUp** while sitting still, then an in-plane pose
-after the operator lifted or rotated and held (~0.70 g map). An earlier
-token named USB-down **Landscape0**; the table above is the enclosure
-map (USB-down = Portrait 0). 2026-08-30 embassy-debug splash confirmed
-those four USB-C tokens on a physical unit ([display.md](display.md#orientation-on-a-physical-unit)). Gyro and FIFO wiring
-are undocumented. Stock firmware drives explicit low-power enter/exit
-transitions on this part around sleep, so expect a mode change rather than a
-single fixed ODR. **INT1 is GPIO7**, shared with BQ27220 GPOUT
-(schematic `6D_INTn` / `BFG_INT`). Leave GPIO7 an input. Do not enable
-both chips as push-pull. Armed edges:
-[nyc-gpio7-edge](../resources/not-yet-confirmed.md#nyc-gpio7-edge).
+Use the enclosure map above with a dominant-axis threshold of about 0.70 g.
+The splash screen and UART pose tokens matched all four in-plane orientations
+on the tested unit. Gyro and FIFO wiring remain undocumented. Stock sleep
+sequences change the IMU's power mode. Keep GPIO7 configured as an input.
+IMU INT1 and BQ27220 GPOUT share this pin (`6D_INTn` / `BFG_INT`).
+[Shared interrupt measurements](../resources/not-yet-confirmed.md#nyc-gpio7-edge)
 
 Face-up / face-down are not aliases for portrait/landscape.
 
@@ -181,33 +175,15 @@ does not close
 
 ### On a physical unit (embassy-debug mic feature)
 
-Energy (`rms` / `peak`) is live: a whistle jumped and clipped at 32768
-(16-bit full scale). One relative-quiet room (fans on) and covering as
-many holes as we could sat in the same band (`rms` ~900–1200). That
-is one session, not a room spec. The floor is mostly a **DC bias** in
-the PCM (samples sit near +975); `pcm_energy` is not AC-coupled.
+The 16 kHz left channel responds to sound at the USB-C-edge hole.
+A buzzer-off recording of a phone tone showed a 36–40-sample period after
+the startup transient and near-DC prefix. Quiet windows can show RMS around
+900–1200 because the energy calculation includes the DC offset. Allow for
+the prefix before interpreting a waveform. UART printing at 115200 adds a gap
+between captured windows.
 
-An older `--features mic` image played a 1 kHz buzzer (GPIO48) while
-dumping two 256-sample windows. The tail of those windows repeats
-about every **16 samples** (~1 kHz if the PDM clock is 16 kHz). The
-left slot hears that tone. The wiggle is ugly (board / EMI coupling
-into 19/20, not a sine through the USB-C-edge hole).
-
-The current `--features mic` image dumps those windows with the
-buzzer off (`mic pcm hz=0`). Each dump still starts `0`, a spike,
-then the DC floor, then the waveform. Printing the rows at 115200
-inserts ~140 ms between windows.
-
-2026-09-01: a phone tone held on the USB-C-edge hole, dump with
-buzzer off. Energy left the quiet floor (`rms` ~1900 / `peak`
-~5200–5400). After the DC prefix (~192 samples near +967), the last
-~64 samples are a sine. Peak spacing there is **about 36–40
-samples** (~420–445 Hz if the PDM clock is 16 kHz). That is a
-through-hole period on left / 16 kHz, not GPIO48. One phone, one
-short dump — not a calibrated oscillator.
-
-Still open: slot A/B, hole vs waveform polarity, GPIO38-to-first-valid
-window, and USB-pad reclaim after deep-sleep wake.
+Keep slot A/B, hole and waveform polarity, GPIO38-to-first-valid-window
+timing, and USB-pad reclaim after deep sleep open for measurement.
 
 Enabling GPIO38 and attaching I2S PDM RX is **not** a
 [safety.md](safety.md) destroy-the-board row. USB-C

@@ -135,9 +135,7 @@ documentation.
 When testing Bluetooth pairing on default `embassy-debug-fw` (walk
 to `scene=pair` so it advertises), always offer the human the
 option to test with their own personal devices (for example a
-smartphone). Pairing success is **confirmed on a physical unit**
-(host BlueZ Connect, UART `pair pin=` then `pair ok`, pair card
-showed `Paired`). If the host has an available, unblocked
+smartphone). If the host has an available, unblocked
 Bluetooth controller, agents may also offer an automated host
 self-diagnostic when the human **explicitly asked** for that sit
 in that message.
@@ -203,27 +201,12 @@ When testing the default embassy-debug Wi-Fi cards (walk to
 `scene=wifi_survey` or `scene=wifi_ap`, then tap START on the
 glass), always offer the human the option to join from their own
 phone or PC. Survey and SoftAP are mutually exclusive: starting
-one stops the other. Walking away does **not** auto-stop the
-radio; deep sleep and latch power-off do. On a physical unit
-(2026-09-04) the walk printed `scene=wifi_survey` /
-`scene=wifi_ap`; START must hit-test `View::from_hold` then
-`map_touch_framebuffer` on `to_framebuffer` (not UART
-`p0=` / `to_screen`) or the radio never starts. Landscape0 uses
-only the OTP `set_gray` 180° of that canvas; Landscape180 uses
-the same OTP 180° (USB-C left; 2026-09-05 visible START hit,
-ghost miss). Portrait flips Y (page mirror X; 2026-09-08
-`scene=targets` top-left miss).
-Do not OR both (empty opposite
-side toggled on a 2026-09-04 `wifi_ap` sit). SoftAP join /
-`GET /` JSON is **host-verified** (2026-09-04): spare STA joined
-`sticky-rs-AP` / `sticky26`, DHCP `192.168.4.50`,
-`curl http://192.168.4.1/` returned
-`device` / `scene=wifi_ap` / `wifi` counts. After STOP +
-replug + START: UART `wifi_ap … clients=1` then
-`wifi_http req=1 path=/`. Host disconnect produced no later
-`wifi_ap` decrement on that image. Same evening, after a
-host join with no UART, operator glass showed `clients=0`
-and `http=2`.
+one stops the other. The radio stays active after leaving the
+card. Deep sleep and latch power-off stop it. Use `View::from_hold`
+and `map_touch_framebuffer` on `to_framebuffer` for START and STOP.
+Both landscape holds apply only the OTP `set_gray` 180° to the
+canvas. Portrait flips Y. Check that the visible button hits and
+the opposite side misses.
 
 If the host has a spare STA adapter **and** the human
 **explicitly asked** for that sit in that message, agents may
@@ -251,9 +234,9 @@ conflicts in the hardware skill instead of flattening them.
 | Hardware safety or “never erase” | [safety.md](.agents/skills/seeed-sticky-hardware/references/safety.md) (`docs/SAFETY.md` is a symlink) **and** this file if it restates a row |
 | Live-ask set | this file **and** the sticky-rs skill |
 | Agent rules that belong to one directory | that directory’s `AGENTS.md` (nearest file wins on conflict) |
-| How-to voice | this file (working-rules how-to bullet) |
+| Documentation and how-to guidance | this file |
 | Firmware examples as tutorial code | [firmware/AGENTS.md](firmware/AGENTS.md#firmware-examples-as-tutorial-code) (and each package `AGENTS.md`) **and** this file if it restates the bar |
-| stdio MCP (`cargo xtask remote-debug --mcp`), rmcp wiring, or `--features remote-debug` firmware that those tools talk to | [mcp-interactions.md](.agents/skills/sticky-rs/references/mcp-interactions.md) (how-to, discoveries, difficult / crude). Keep [xtask.md](.agents/skills/sticky-rs/references/xtask.md) as the CLI catalog |
+| stdio MCP (`cargo xtask remote-debug --mcp`), rmcp wiring, or `--features remote-debug` firmware that those tools talk to | [mcp-interactions.md](.agents/skills/sticky-rs/references/mcp-interactions.md) for the interface and verification procedure. Keep [xtask.md](.agents/skills/sticky-rs/references/xtask.md) as the CLI catalog |
 
 Do not treat `cargo xtask --help` as a substitute for the sticky-rs catalog
 and the README list.
@@ -269,6 +252,22 @@ and the README list.
   when refused. Do not substitute global status for a correlated job receipt.
 - SD rail sequence evidence is distinct from measured voltage and card FTL
   guarantees. Keep raw trial records and identities in `developer-data/`.
+
+## Documentation
+
+- Write skills, references, how-tos, and source comments as current contracts.
+  State the behavior, why a constraint matters, what to do, and how to verify
+  it. Keep useful findings as standalone facts or troubleshooting steps.
+- Use Git history for development chronology, dependency changes, and prior
+  verification runs. Keep raw hardware trials and private records under
+  gitignored `developer-data/`. In tracked docs, summarize the conditions,
+  observed result, and remaining measurement gap when they affect a decision.
+  Include dates or revisions when they identify a source or evidence record.
+- Link to `Cargo.toml` for dependency requirements and the workspace MSRV,
+  `Cargo.lock` for resolved versions and revisions, and build configuration or
+  the CI workflow for toolchain and tool pins. Record the purpose and review
+  criteria of a constraint in prose. Leave release or version notes in the
+  root README to its human maintainers.
 
 ## Working rules
 
@@ -323,9 +322,8 @@ and the README list.
   branch names) describes the why. Do not name private review
   scratch, review-phase labels, or finding codes. Gitignored notes
   under `developer-data/` may.
-- A rustc newer than MSRV can fail the host trio clippy on
-  default-members. Keep `cargo clippy --locked --all-targets -- -D
-  warnings` green; do not pin an older clippy. Workspace MSRV is 1.100.
+- Keep `cargo clippy --locked --all-targets -- -D warnings` green on
+  the CI toolchain. Fix warnings in the code when adopting a newer Clippy.
 - Measurement-backlog items in the hardware skill stay open until someone
   measures them. Firmware evidence proves intent and sequencing, never
   electrical fact.
@@ -372,10 +370,9 @@ Two skills:
   board contract (pins, rails, datasheets, observed silicon, source
   precedence). The skill user weighs conflicts. Official Seeed C++ for
   this board is the `Sticky_dashboard_demo` / `Sticky_peripheral_demo`
-  CDN zips and the three ESP-IDF guides
-  ([catalog.md](.agents/skills/seeed-sticky-hardware/references/catalog.md)).
-  `Seeed-Projects/OSHW-reTerminal-Sticky` is still 404. Those trees
-  prove intent and ordering, never electrical fact.
+  CDN zips and the three ESP-IDF guides. Use them for wiring intent and
+  ordering. Electrical behavior requires measurements.
+  [Source catalog](.agents/skills/seeed-sticky-hardware/references/catalog.md)
 - [sticky-rs](.agents/skills/sticky-rs/SKILL.md) — this repository’s host
   tools (`cargo xtask` / `sticky-host`), crate layout, and Rust firmware
   path.

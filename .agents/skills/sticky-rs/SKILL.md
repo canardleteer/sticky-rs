@@ -29,10 +29,9 @@ permission to open a port. Do not open a UART unless the human **explicitly
 asked to run** a live command on a device in that message. The always-on
 copy of that gate is the root `AGENTS.md`.
 
-Host and firmware manifests inherit Rust 1.100 MSRV. Xtensa uses ESP Rust
-1.100.0.0. Released ESP versions and pinned BLE crypto providers are in
-[references/rust.md](references/rust.md) and
-[crate verdicts](../../../docs/CRATES.md).
+Use the [workspace manifest](../../../Cargo.toml) for the Rust minimum and the
+[CI workflow](../../../.github/workflows/ci.yml) for the toolchain pins.
+See [crate choices](../../../docs/CRATES.md) for dependency rationale.
 
 Use `cargo xtask ci --release-firmware` to run the gate and validate the
 four linked ESP32-S3 app payloads against factory `app0`.
@@ -42,9 +41,7 @@ four linked ESP32-S3 app payloads against factory `app0`.
 1. **xtask** — [references/xtask.md](references/xtask.md). Command catalog,
    monitor flags, UART session lock, `ESPFLASH_PORT`, no Cargo runner.
    stdio MCP (`cargo xtask remote-debug --mcp`):
-   [references/mcp-interactions.md](references/mcp-interactions.md)
-   ([Pickup](references/mcp-interactions.md#pickup-next-sit) for the
-   next desk sit).
+   [interface and verification](references/mcp-interactions.md).
    Snapshot how-to:
    [firmware-snapshot-management.md](../../../docs/firmware-snapshot-management.md).
    Git consumer (second firmware / host, no crates.io):
@@ -146,7 +143,6 @@ with pair/Wi-Fi. `remote-debug storage` provides correlated completion,
 quiescence, explicit provisioning and validated staging; `storage-test` adds
 confirmed interruption/timed-sleep controls. Keep all physical trial logs
 private. `flash-app --force --yes` requires known-disabled security flags,
-a validated live table and a complete valid ESP32-S3 image; it writes app0 only.
-Recorded physical results include 50 reset/commanded-SD recoveries and over
-30 minutes of SD/BLE/SoftAP/HTTP/UART/display coexistence. True MCU power loss
-remains unconfirmed; keep that distinction when reporting acceptance.
+a validated live table and a complete valid ESP32-S3 image. It writes only app0.
+Use the [storage evidence](../../../docs/storage.md#physical-validation) to
+distinguish recovery after resets and SD interruption from true MCU power loss.

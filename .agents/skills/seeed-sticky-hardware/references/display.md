@@ -16,13 +16,10 @@
 | BUSY | GPIO18, busy = **1** (timeouts of several seconds are normal). Edge-capable: stock firmware waits on a BUSY **interrupt**, not a spin loop |
 | Frontlight | None |
 
-SSD1677 serial clock max is 20 MHz. Panel refresh at **10 MHz and
-20 MHz** is clean on a physical unit (card inserted). Read-only card identify
-inits at 400 kHz, then `send_status` ACKs at 10 MHz and 20 MHz
-(embassy-debug `--features sd`, 2026-08-30). Board `SPI_MAX_HZ` stays
-10 MHz. Do not start at 40 MHz. FAT list and a ReadOnly file read
-are on a physical unit (embassy-debug `--features sd`); see
-[input-storage.md](input-storage.md).
+SSD1677 serial clock max is 20 MHz. Clean refresh at 10 and 20 MHz was
+observed with an inserted card held deselected and unpowered. Keep
+`SPI_MAX_HZ` at 10 MHz. Card transfers start at or below 400 kHz.
+[MicroSD bus and read-only evidence](input-storage.md#microsd-spi-shared-with-epd)
 
 ## Bring-up
 
@@ -102,21 +99,12 @@ keep the last in-plane page. Gray4 `set_gray` writes
 `(W-1-x, H-1-y)` of the canvas. Portrait
 `page_to_framebuffer` already includes a 180-ish map, so
 `framebuffer_to_page` on `to_framebuffer` matches the compose
-canvas. Portrait gray4 hit-test still flips Y (page mirror X;
-2026-09-08 `scene=targets` top-left miss). Landscape is
-mirror-X only (LTR Latin); ink is that OTP 180.
-`gray4_touch_framebuffer` applies the 180° on both landscape
-holds. Do not OR both canvases. Do not hit-test UART `p0=` /
-`to_screen`.
-[touch.md](touch.md#coordinate-transform-on-a-physical-unit).
-That page-walk is firmware intent. The sit below measured splash
-only. Portrait Wi-Fi START (glass vs canvas) and the landscape
-OTP-180 sit (`page=362,53` / `p0=362,426`, then opposite-side
-toggle on the OR image, 2026-09-04) and the 2026-09-05 USB-C-left
-SoftAP sit (`page=339,402 hit=1` / `p0=339,77`; ghost
-`page=341,70 hit=0`) are the touch sits.
+canvas. Portrait gray4 hit testing flips framebuffer Y. Landscape drawing
+mirrors X for left-to-right text, and `gray4_touch_framebuffer` applies
+the single OTP 180° transform in both landscape holds. Use framebuffer
+coordinates for hit testing. [Touch geometry](touch.md#coordinate-transform-on-a-physical-unit)
 
-2026-08-30, embassy-debug splash, glass facing the operator:
+Observed with the splash screen facing the operator:
 
 | USB-C | UART | Splash |
 | --- | --- | --- |
@@ -124,10 +112,6 @@ SoftAP sit (`page=339,402 hit=1` / `p0=339,77`; ghost
 | Toward the ceiling | `imu=Portrait180` | Readable |
 | Toward the operator’s right | `imu=Landscape0` | Readable |
 | Toward the operator’s left | `imu=Landscape180` | Readable |
-
-Tokens match the enclosure map. Identity landscape printed Latin
-right-to-left; `page_to_framebuffer` now mirrors X. Confirmed LTR
-on a physical unit after that map.
 
 ## Waveforms
 
@@ -163,9 +147,8 @@ Refresh is expensive; the panel holds pixels without power.
   Table 7-1 `0x80` left `busy=1`. Recovery was hardware reset +
   OTP init + redraw (`epd resume rst`). That is not RAM-keep
   resume. The MCU stayed awake (`imu=` / `gt911` continued).
-  Current embassy-debug keeps that sit until Page Up 1 s (or
-  Page Up 5 s sleep / Page Down 5 s latch off). The 2 s look
-  auto-resume is no longer the policy.
+  The image stays in panel standby until a one-second Page Up hold,
+  a deep-sleep request, or latch release.
 
 Seeed’s official dashboard `seeed_epaper` SSD1677 driver and stock
 `reterminal_template` agree on that OTP path (gray4 also writes

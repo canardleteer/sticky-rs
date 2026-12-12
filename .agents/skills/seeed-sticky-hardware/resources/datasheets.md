@@ -44,7 +44,7 @@ TRM. The extraction is text for agents; figures stay in the PDF.
 | `bq27220-sluscb7` | BQ27220 fuel gauge | [TI SLUSCB7](https://www.ti.com/lit/ds/symlink/bq27220.pdf) ([GitHub mirror](https://github.com/kodediy/kode_bq27220-idf/raw/main/BQ27220_Datasheet_RevA.pdf)) | SLUSCB7 | `pdf/bq27220-sluscb7.pdf`, `md/bq27220-sluscb7.md` | `7.3.1.1 I2C Interface` 7-bit address; DeviceType via MAC |
 | `bq27220-sluubd4` | BQ27220 fuel gauge | [TI SLUUBD4](https://www.ti.com/lit/ug/sluubd4/sluubd4.pdf) | SLUUBD4 | `pdf/bq27220-sluubd4.pdf`, `md/bq27220-sluubd4.md` | `Table 2-1. Standard Commands`; `2.2 Control()`; CEDV data-memory layout |
 | `bq25616` | BQ25616 charger | [TI SLUSDF7](https://www.ti.com/lit/ds/symlink/bq25616.pdf) | SLUSDF7 | `pdf/bq25616.pdf`, `md/bq25616.md` | `Table 7-1. Pin Functions` CE active-low; `9.3.8.2` / `Table 9-6` STAT |
-| `lsm6ds3tr-c` | LSM6DS3TR-C IMU | [ST product page](https://www.st.com/en/mems-and-sensors/lsm6ds3tr-c.html) ([ST PDF](https://www.st.com/resource/en/datasheet/lsm6ds3tr-c.pdf); fetch used a [public copy](https://www.makerguides.com/wp-content/uploads/2025/09/lsm6ds3tr-c-datasheet.pdf) after ST timed out) | — | `pdf/lsm6ds3tr-c.pdf`, `md/lsm6ds3tr-c.md` | Orientation / axis registers |
+| `lsm6ds3tr-c` | LSM6DS3TR-C IMU | [ST product page](https://www.st.com/en/mems-and-sensors/lsm6ds3tr-c.html) ([ST PDF](https://www.st.com/resource/en/datasheet/lsm6ds3tr-c.pdf); [PDF mirror](https://www.makerguides.com/wp-content/uploads/2025/09/lsm6ds3tr-c-datasheet.pdf)) | — | `pdf/lsm6ds3tr-c.pdf`, `md/lsm6ds3tr-c.md` | Orientation / axis registers |
 | `gt911` | GT911 touch | [Waveshare GT911](https://files.waveshare.com/wiki/common/GT911_EN_Datasheet.pdf) ([Pine64 copy](https://files.pine64.org/doc/datasheet/pine64/GT911%20Capacitive%20Touch%20Controller%20Datasheet.pdf)) | **Rev.09, 11 Mar 2015** | `pdf/gt911.pdf`, `md/gt911.md` | 8-bit→7-bit addresses; 400 kbps cap; 5-point max; register map deleted in Rev.07 (on-unit names for remaining encodings) |
 | `sht4x` | SHT40 | [Sensirion catalog](https://sensirion.com/products/catalog/SHT40) ([PDF V7.3](https://sensirion.com/media/documents/33FD6951/6A7C10A0/HT_DS_Datasheet_SHT4x_V7.3.pdf)); drivers on [GitHub](https://github.com/Sensirion/embedded-sht) | V7.3; measure `0xFD` / `0xF6` / `0xE0` | `pdf/sht4x.pdf`, `md/sht4x.md` | High/medium/low precision measure; serial command `0x89` (do not print a unit serial) |
 | `pcf8563` | PCF8563 RTC | [NXP](https://www.nxp.com/docs/en/data-sheet/PCF8563.pdf) (that path 404’d; fetch used [Rev 11 copy](https://datasheet.chipsfind.com/PCF8563T-F4-112-436673.pdf)) | Rev 11, 26 Oct 2015 | `pdf/pcf8563.pdf`, `md/pcf8563.md` | Timekeeping; seconds-register VL / integrity flag |
@@ -161,8 +161,8 @@ details stay in the TRM (not in this cache yet).
 
 ## Gaps, deliberately not filled by guessing
 
-A register we have not read stays unnamed rather than becoming a
-plausible-looking constant:
+Use raw primitives for registers and operations without a verified name
+or encoding.
 
 | Gap | What to do |
 | --- | --- |
@@ -176,7 +176,7 @@ plausible-looking constant:
 
 ## Verified against the schematic
 
-Facts below were read out of **Rev 01 (2026-06-05)**, CC BY-SA 4.0. Walk
+The facts below come from **Rev 01**. Walk
 the PDF pages for a net; the extract drops some wires.
 
 - **SHT40** is **SHT40-AD1B-R2** at `0x44`, four pins, no ALERT.

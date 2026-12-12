@@ -128,42 +128,12 @@ No frontlight. No 4-bit SDMMC; MicroSD is SPI only.
 
 ### On a physical unit (embassy-debug radio feature)
 
-embassy-debug `--features radio` scanned Wi-Fi and BLE together on
-ANT1. One listen printed `wifi n=` and `ble n=` while `imu=` kept
-running. Wi-Fi hit the eight-SSID line cap; BLE windows reported
-well over a hundred advertisements and a few unique local names
-(plus `name=?` when the ad had no name). Printed SSID RSSI ran from
-the high −40s to the mid −90s. Scan only: no STA join, no BLE
-connect, no MAC or BSSID on UART. Not an NYC pin.
-Default embassy-debug includes pair (advertise `sticky-rs` only on
-`scene=pair`, DisplayOnly passkey, RAM bonds). On a physical unit
-(earlier `--features pair` image): UART printed `scene=pair`, then
-`pair pin=` (six digits), then `pair fail=pairing`. Advertisement
-and passkey display worked. On a later default-image sit a host
-BlueZ **Connect** (not `Pair()`) typed a new UART `pair pin=` and
-completed SMP: `pair ok`, host `Paired` / `Connected`, pair card
-showed `Paired`. A concurrent BlueZ `Pair()` raced the image’s
-SMP Security Request (`0x0B`) and canceled.
-Default embassy-debug also paints idle-until-touch Wi-Fi survey
-and WPA2 SoftAP cards (`sticky-rs-AP` / `sticky26` at
-`192.168.4.1`). On a physical unit (2026-09-04): Page Down
-printed `scene=wifi_survey` then `scene=wifi_ap`; START taps
-printed `touch n=1` (`p0=679,189` on survey while
-`imu=Portrait0`). An image that hit-tested UART `to_screen`
-against gray4 `page_to_framebuffer` produced **no**
-`wifi_survey` / `wifi_ap` line (tap mapped to the top of the
-page). Landscape0 START uses `gray4_touch_framebuffer`
-(OTP 180° only). Same-day sit: `wifi tap page=362,53
-hit=1` / `p0=362,426` then `wifi_ap state=active` (FaceUp,
-last landscape page); the OR image also toggled the empty
-opposite side. After the portrait framebuffer
-hit-test fix, a host spare STA
-joined `sticky-rs-AP` / `sticky26` (2026-09-04): DHCP
-`192.168.4.50`, `GET /` JSON `device` / `scene=wifi_ap` /
-`wifi` counts (`clients=1`, `requests=1`). After STOP +
-replug + START: UART `wifi_ap … clients=1` then
-`wifi_http req=1 path=/`. Host disconnect produced no later
-`wifi_ap` decrement on that image. Same evening, after a
-host leave with no UART, operator glass showed `clients=0`
-and `http=2`. Hit-test space:
-[touch.md](touch.md#coordinate-transform-on-a-physical-unit).
+- The scan-only `radio` feature reported both `wifi n=` and `ble n=` while
+  the IMU continued producing pose reports. ANT1 is shared by both radios.
+- The default pair card completed DisplayOnly SMP with BlueZ Connect and a
+  fresh UART passkey. Success shows `pair ok` on UART and `Paired` on glass.
+  Use Connect to let the firmware initiate security.
+- A WPA2 SoftAP client received DHCP and read `GET /` at `192.168.4.1`.
+  Expect `device`, `scene`, and `wifi` in the JSON. Disconnect counts
+  depend on the station leave event or idle timeout. Check the display after
+  teardown and use the [framebuffer hit-test map](touch.md#coordinate-transform-on-a-physical-unit) for START and STOP.

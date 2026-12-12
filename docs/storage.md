@@ -261,81 +261,29 @@ guarantees.
 
 ## Physical validation
 
-On one installed card on 2026-10-08, firmware provisioning completed all three
-volumes. Stress and subsequent verification recovered state sequence 1500,
-including a normal reboot, with a valid record digest. The normal image rejected
-confirmed fault and timed-sleep requests as unavailable.
+| Condition | Observed result |
+| --- | --- |
+| Provisioning and staging | An installed card mounted all three volumes. A BLE-staged image passed readback and boot revalidation. Canceling a later upload preserved the ready package. |
+| MCU reset and SD rail interruption | Fifty trials recovered a digest-valid prior or complete new record. The sample included 30 MCU resets and 20 commanded SD interruptions. |
+| Storage barrier and wake | Quiescence rejected new writes. Normal reboot drained an active job and kept BLE available when the storage driver was poisoned. Timed sleep woke with the same valid record. |
+| Concurrent operation | More than 30 minutes of SD stress completed with BLE controls, SoftAP/HTTP, UART, and display updates. Explicit SD rail recovery remounted the same digest-valid state. |
+| MCU power loss | BLE and writes continued during latch release, including with GPIO9 low and both latch outputs held low. True MCU power-loss acceptance remains open. |
 
-A locally built 1,170,672-byte application image completed BLE staging in
-ordered chunks of at most 512 bytes, followed by package readback and ready
-publication. Canceling a second upload after 12 seconds preserved that ready
-package; another full readback passed. Installing the rebuilt test image then
-revalidated the ready package on boot and recovered the same state sequence.
-The card was explicitly reprovisioned afterward for the recovery trials.
-
-Fifty physical recovery trials passed with delays of 15, 25, 50, 100, 200,
-350, 600, 1000, 2000 and 4000 ms: 30 MCU resets and 20 commanded SD rail
-interruptions. Every recovered record had a valid digest and an old or complete
-new sequence: 16 recovered the prior sequence and 34 recovered a newer one.
-Explicit quiescence rejected new writes; normal reboot drained
-an active job and refused a poisoned driver while preserving BLE. Explicit
-forced reboot recovered it. A two-second timer sleep woke with the same valid
-record, UART sleep/wake evidence and `CoreDeepSleep` status.
-
-Two latch-release attempts left BLE and writes running, including one with
-GPIO9 low and both latch outputs commanded low with pad holds. They provide
-no confirmed MCU power-loss evidence.
-
-After restoring the normal image, survey ran alongside SD stress. A subsequent
-30-minute 38-second interval completed 3,800 stress rounds with BLE controls,
-active SoftAP, UART monitoring, injected touch/key input, 366 HTTP replies,
-and 35 completed display snapshot cycles. HTTP ran independently of display
-controls, with a maximum reply gap of 5.2 seconds. Every command in that
-interval succeeded. Explicit SD rail recovery midway through the run remounted
-with the same digest-valid state sequence. Final digest verification passed at
-sequence 12,920, including after a normal reboot. The temporary host Wi-Fi
-profile and BLE session were removed afterward; Ethernet default routes stayed
-unchanged and the normal reboot stopped SoftAP.
-
-True MCU power-loss acceptance remains open.
-These observations describe this unit and card; rail decay, back-powering,
-and the card controller's undocumented durability behavior remain unmeasured.
+The results apply to the tested unit and card. Rail decay, back-power through
+signal pins, and card-controller durability still require separate evidence.
 
 ## Build and memory validation
 
-Compatibility builds on 2026-11-01 passed the complete `cargo xtask ci`
-gate, Rust 1.95 all-feature host checks, and twelve firmware release
-link/save-image variants using ESP Rust 1.97. Payload sizes were
-1,121,008 bytes for default storage, 1,182,864 for `remote-debug`, and
-1,186,640 for `storage-test`; each fits the 6,291,456-byte factory app0.
-The current audit has no vulnerabilities and retains maintenance warnings
-for `paste` and `unsafe-libyaml`. A fresh subagent passed 116 MCP checks
-against a loopback mock owner, including bounded staging and correlated
-receipts. Firmware refusals were simulated; no physical device was used.
+Use `cargo xtask ci` for the host and firmware gate. Compare the size of
+each linked payload with the factory 6 MiB app0 partition. The generic
+`save-image` capacity estimate uses a different layout.
 
-Local release builds on 2026-10-08 produced a 1,173,488-byte normal
-`remote-debug` image and a 1,177,344-byte `storage-test` image. Both fit the
-factory's 6,291,456-byte app0 partition. The save-image command's generic
-16,384,000-byte partition estimate is unrelated to this factory layout.
-Host default/all-feature tests and Clippy, the firmware feature matrix,
-protocol lint, Markdown lint, dependency usage, and advisory checks passed
-through `cargo xtask ci`. The host/no_std graph also passed all-feature tests
-on Rust 1.88. Firmware uses the separate ESP compiler required by its HAL.
-The preexisting `paste` maintenance advisory remains an allowed warning.
+The firmware reserves a 16 KiB Core 1 stack and 96 KiB of PSRAM for LAST
+display planes. Core 0 uses bounded storage requests and completion receipts.
+Use the linked ELF map for static memory accounting. Runtime heap and
+stack high-water marks require measurements.
 
-The linked DRAM span is 341,760 bytes plus a separate 65,536-byte reclaimed
-region. Those spans include 128 KiB of allocator regions, the 16 KiB Core 1
-call stack, the main call stack, task pools, and display buffers. The storage
-task pool is 1,360 bytes; request/reply channel structures occupy 152/328
-bytes, with payload allocation bounded separately to 512 bytes per request.
-Four receipt slots occupy 80 bytes. LAST display planes use 96 KiB of PSRAM.
-The Core 0 external-power observer task pool occupies 64 bytes.
-These figures come from ELF sections and symbols; runtime heap and call-stack
-high-water marks have not been measured.
-
-GNU ld reports an RWX flash LOAD segment. Section inspection shows that the
-upstream ESP linker groups its unloaded writable-tagged `.rotext_dummy`
-padding with read/execute `.text`, `.init`, and `.fini`. The padding reserves
-the flash address space shared by DROM and IROM. The image contains no writable
-executable text section. Raw size-tool BSS totals also include that flash
-padding and aliased IRAM reservations, so they are not physical RAM usage.
+GNU ld reports an RWX flash LOAD segment because the linker groups unloaded
+`.rotext_dummy` padding with `.text`, `.init`, and `.fini`. The padding
+reserves address space shared by DROM and IROM. Raw BSS totals also include
+flash padding and aliased IRAM reservations.

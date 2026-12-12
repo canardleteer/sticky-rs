@@ -147,22 +147,18 @@ Do not flash this stack with `pio run` or `idf.py`.
 - `esp-rtos` with `embassy` (replaces unmaintained `esp-hal-embassy`)
 - Embassy executor / time / sync; `embassy-net` + `esp-radio` for Wi-Fi/BLE
   (`esp-wifi` is the old name)
-- `embedded-hal` 1.0 / `embedded-hal-async` 1.0
+- `embedded-hal` / `embedded-hal-async`
 - `esp-println` + `log` on UART0 (not RTT)
 
-Workspace MSRV is Rust 1.100. Cross-build with ESP Rust 1.100.0.0.
-Both images use registry `esp-hal` 1.3.0, `esp-alloc` 0.12,
-`esp-println` 0.19, `esp-backtrace` 0.21, and `esp-bootloader-esp-idf` 0.7.
-Embassy adds `esp-rtos` 0.5 and pins `esp-radio` to 1.0.0-rc.0.
-The RTOS claims inter-core interrupts during scheduler startup. Build the
-HAL at optimization level 2 in `dev` and `release-fw` for cache-off paths.
-Wi-Fi keeps country `01` with 802.11d and explicitly sets the former
-5-frame RX queue, 3-frame TX queue, 3-frame burst, and 5 dBm TX cap.
-BLE security uses immutable TrouBLE `866ee711` and Embassy crypto
-`bd35bd7a`; see [crate verdicts](../../../../docs/CRATES.md).
+Match the ESP Rust toolchain in the [CI workflow](../../../../.github/workflows/ci.yml).
+Use the firmware manifests for HAL, radio, and BLE crypto requirements.
+The RTOS claims its inter-core interrupts during scheduler startup. Use the
+workspace HAL optimization for code that runs with caches suspended.
+Wi-Fi uses world-safe country `01` with 802.11d and explicit queue, burst,
+and transmit power limits. See the [dependency rationale](../../../../docs/CRATES.md).
 
-Pin `Cargo.lock`. PSRAM, LEDC, I2S/PDM, and some sleep APIs have lived behind
-`esp-hal` `unstable`. `firmware/simple-debug`
+Pass `--locked`. The firmware enables `esp-hal`'s `unstable` feature for
+PSRAM, LEDC, I2S/PDM, and sleep APIs. `firmware/simple-debug`
 is blocking `esp-hal` only — no Embassy, no RTOS. `firmware/embassy-debug`
 is the Embassy image (`esp-rtos` + executor); the panel is always on.
 `--features remote-debug` maps in-package octal PSRAM (80 MHz) for
@@ -252,20 +248,12 @@ SPI2, display and filesystems; Core 0 owns radios and inputs. See the
 staging contracts. Advertise
 `sticky-rs` (DisplayOnly passkey, RAM bond this connection) **only
 while the pair card is showing**. UART tokens are `pair pin=`,
-`pair ok`, and `pair fail=` — never a MAC or eFuse. Pairing
-success is **confirmed on a physical unit** (host BlueZ Connect,
-UART `pair pin=` then `pair ok`, pair card showed `Paired`).
+`pair ok`, and `pair fail=`. Keep unit identifiers out of the log.
 Wi-Fi cards (`wifi_survey` / `wifi_ap`) stay idle until a tap.
 UART is counts plus the fixed demo SSID/pass; never a neighbor
 SSID, BSSID, or station MAC. SoftAP is WPA2 `sticky-rs-AP` /
-`sticky26` at `192.168.4.1`. SoftAP join / `GET /` is
-**host-verified** (2026-09-04; spare STA, DHCP `192.168.4.50`,
-JSON `device` / `scene=wifi_ap` / `wifi` counts; UART
-`wifi_ap … clients=1` then `wifi_http req=1 path=/`). Host
-disconnect produced no later `wifi_ap` decrement on that
-image. Later the same evening, operator glass showed
-`clients=0` and `http=2` after a host leave (no UART). Exclusive
-sits (`mic` / `radio` / `charge` / `sd`) build with
+`sticky26` at `192.168.4.1`. A client can use DHCP and read Wi-Fi counts
+from `GET /`. Exclusive diagnostics (`mic` / `radio` / `charge` / `sd`) build with
 `--no-default-features`.
 `remote-debug` is **not** exclusive of `pair` (insecure desk
 snapshot + synthetic tap / key mux + `remote-debug-wire` codec +
@@ -288,10 +276,9 @@ Connect forgets cached objects named `sticky-rs`, skips a name
 match with no RSSI (ghost after `disconnect`), tries each host
 adapter, waits for the ACL, and retries once after
 `remove_device` (never a MAC).
-`wifi` is **not** exclusive of `pair`. `trouble-host` 0.7 still
-needs the `central` feature so `GAP_SERVICE_ATTRIBUTE_COUNT`
-exists. A phone sit is optional; do not ask for one when the
-human already asked for host BlueZ or SoftAP. A host
+`wifi` and `pair` can run together. Keep the TrouBLE `central` feature
+required by the pairing configuration. A phone sit is optional; do not ask
+for one when the human already asked for host BlueZ or SoftAP. A host
 self-diagnostic is allowed only when the human asked for that
 live sit. Connect only — do not call BlueZ `Pair()` /
 `bluetoothctl pair` (SMP Security Request race). `btleplug`
@@ -316,8 +303,8 @@ the exact literature revision a driver was typed against.
 | `bq25616` | `bq25616` | Active-low `/CE`; rustdoc cites SLUSDF7 |
 | `lsm6ds3tr-c` | `lsm6ds3tr` + `seeed-reterminal-sticky` | Orientation classification in the board crate |
 | `gt911` | `gt911` + `seeed-reterminal-sticky` | Addresses and transform in the board crate |
-| `sht4x` | `sht4x` 0.2.0 | `Precision::{High,Medium,Low}` → `0xFD` / `0xF6` / `0xE0`; do not print `0x89` serial |
-| `pcf8563` | raw `0x02` read in simple-debug; `pcf8563-dd` not in the lockfile (`bisync` 0.3 yanked) | On a physical unit: `rtc` ticks, `vl=0` ([CRATES.md](../../../../docs/CRATES.md)) |
+| `sht4x` | `sht4x` | `Precision::{High,Medium,Low}` → `0xFD` / `0xF6` / `0xE0`; do not print `0x89` serial |
+| `pcf8563` | raw `0x02` read in simple-debug | A running RTC reports advancing seconds and `vl=0`. See [CRATES.md](../../../../docs/CRATES.md). |
 | `esp32-s3-datasheet` / `esp32-s3-trm` | board crate / firmware | Strapping, GPIO21, JTAG pads, `ext1` |
 
 ## Crates vs parts
@@ -330,7 +317,7 @@ In this repository, prefer the workspace crates and the verdicts in
 | Board pins / latch / rails | `seeed-reterminal-sticky` | This repo. Keep chip drivers MCU-agnostic |
 | SSD1677 | `ssd1677-gray4` (this repo) | Dual-plane four-gray; Sticky uses **OTP** (no default MCU LUT). First-time canvas: [draw-and-touch.md](../../seeed-sticky-hardware/references/draw-and-touch.md). 10 MHz SPI. Wait on BUSY with `embedded-hal-async` `Wait`, not a spin loop. Not crates.io `ssd1677` |
 | GT911 | board `touch` + embassy-debug `Register` poll | Own EN/RST/INT + Sticky transform. First-time draw / hit-test: [draw-and-touch.md](../../seeed-sticky-hardware/references/draw-and-touch.md) (`View::hit_raw` / `View::hit_framebuffer`; `DigitizerSample` / `FramebufferPoint` / `GlassPoint` / `PagePoint` / `HitRect`). Mux GPIO41/42 off JTAG F0. `Register` / `Command` / `StatusWrite` / `StatusBits` / `StatusHeartbeat`. Crate `init()` writes `Command::ReadCoordinates` — embassy does not call it. On a physical unit: INT=0 → `PairBaBb`, `I2C_MAX_HZ`, `Register::Points` byte 0, **`touch n=5`**. `to_screen` takes the **480×800** sample (not panel 800×480); USB-down ink corners land on 800×480. Wi-Fi START/STOP hit-test uses `to_framebuffer` + `View::hit_framebuffer` (gray4 `set_gray` writes `(W-1-x, H-1-y)`; Landscape0 uses that OTP 180 only; `to_screen` already undoes the panel 180°). `STATUS_HEARTBEAT` is `EverySecs(10)` or `Off`. INT-high + init Status-clear stayed `st=0x00`. INT after reset: floating (`Pull::None`) |
-| SHT40 | `sht4x` | Sensor I2C `0x44`. On a physical unit: `sht t=` / `rh=` (~28.9 °C / ~27.9 % RH) |
+| SHT40 | `sht4x` | Sensor I2C `0x44` supplies `sht t=` and `rh=` readings. |
 | PCF8563 | raw `0x02` in simple-debug | Sensor I2C `0x51`. On a physical unit: `rtc` ticks, `vl=0` |
 | LSM6DS3TR-C | `lsm6ds3tr` | Mutex the shared sensor I2C. Do not drive GPIO7 |
 | BQ27220 | `bq27220` (this repo) | Not `bq27xxx` (wrong family: CEDV vs Impedance Track). Reads by default; gate data-memory writes |
@@ -338,5 +325,5 @@ In this repository, prefer the workspace crates and the verdicts in
 | Buzzer | LEDC (`esp-hal` or IDF LEDC) | GPIO48 starts low. Chirp vs long tone are `BUZZER_CHIRP_MS` (80) vs `BUZZER_TONE_MS` (400) |
 | MicroSD | `embedded-sdmmc` | Init ≤ 400 kHz. CS arbitration is the application’s job |
 | PDM mic | I2S PDM RX | GPIO38 enable. GPIO19/20 are USB-Serial-JTAG pads: disable the USB pad after deep-sleep wake before attaching PDM. Working ESPHome recipe (16 kHz, left) in [sensors.md](../../seeed-sticky-hardware/references/sensors.md#pdm-microphone); not a crate |
-| Wi-Fi / BLE | `esp-radio` or `esp-idf-svc` | Default embassy-debug `pair` + `wifi`: DisplayOnly advertise `sticky-rs` only on the pair card; idle-until-touch STA survey + WPA2 SoftAP (`sticky-rs-AP` / `sticky26`, `embassy-net` + `edge-dhcp`). UART `pair pin=` / `pair ok` / `wifi_survey` / `wifi_ap` / `wifi_http` (never a MAC / neighbor SSID). On a physical unit: host BlueZ Connect completed SMP. 2026-09-04 walk printed both Wi-Fi scene tokens; START that hit-tested `to_screen` as gray4 canvas produced no radio line; first-time recipe is [draw-and-touch.md](../../seeed-sticky-hardware/references/draw-and-touch.md) (`View::hit_framebuffer`, not UART `p0=`). Both landscape holds use `gray4_touch_framebuffer` OTP 180° only; portrait flips Y (page mirror X); do not OR. Landscape sit (2026-09-04): `wifi tap page=362,53 hit=1` / `p0=362,426` then `wifi_ap state=active`; OR image also toggled the empty opposite side. 2026-09-05 USB-C left: visible SoftAP `page=339,402 hit=1` / `p0=339,77` then `state=active`; ghost `page=341,70 hit=0` / `p0=341,409`. SoftAP join / `GET /` is **host-verified** (spare STA, DHCP `192.168.4.50`, JSON `device` / `scene=wifi_ap` / `wifi` counts; UART `wifi_ap … clients=1` then `wifi_http req=1 path=/`). Host disconnect produced no later `wifi_ap` decrement on that image. Later operator glass `clients=0` `http=2` after a host leave (no UART). `--features radio` remains the exclusive scan sit. Do not BlueZ `Pair()` while `request_security()` is in flight. BLE uses pinned TrouBLE `866ee711` / `bt-hci` 0.11; software crypto at Embassy `bd35bd7a`, seeded from controller `LeRand` before stack construction |
+| Wi-Fi / BLE | `esp-radio` or `esp-idf-svc` | Keep UART output to the documented diagnostics. Use the gray4 framebuffer for survey and SoftAP hit tests. [Draw and touch](../../seeed-sticky-hardware/references/draw-and-touch.md) |
 | Graphics | `embedded-graphics` | Host simulator without a physical panel |

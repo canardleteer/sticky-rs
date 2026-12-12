@@ -58,8 +58,8 @@ Not an I2C device.
 
 In-repo **default** images park `/CE`. embassy-debug `--features charge`
 is an attended ≤ 2 s enable when GPIO9 is high, then park (settle,
-then `hold_disabled` if STAT is still low). Default `embassy-debug`
-is back on `app0` after that sit (no `ce` lines). When FreeInk and
+then `hold_disabled` if STAT is still low). Restore the default image
+after the diagnostic. When FreeInk and
 the official dashboard (or Bunny) disagree on charger GPIO, prefer
 FreeInk for a **default debug image**:
 `FREEINK_DEVICE_STICKY` reads GPIO40 (STAT **low** = charging,
@@ -73,12 +73,11 @@ raises a power-state-changed event. Storage status instead samples the digital
 input every 100 ms on Core 0 and publishes a read-only cache. FreeInk’s analog
 `PWR_IN_VOLT` name matches the divider; neither digital path measures voltage.
 
-USB-C feeds the charger (5 V sink; CC1/CC2 are 5.1 kΩ Rd). Red/green LED
-left of the port is charger-driven. While STAT was low the operator
-saw **green/yellow**; the off / done color is unconfirmed. Schematic
-charge set: **Vset 4.2 V**, charge **~555 mA**, input limit **~937 mA**.
-Gauge `Current()` stayed `0` at 200 ms and printed `5702` after 2 s
-while enabled — not a 555 mA charge-set reading.
+USB-C feeds the charger (5 V sink, 5.1 kΩ Rd on CC1/CC2). The charger
+drives the LED left of the port. The schematic sets 4.2 V, about 555 mA
+charge current, and about 937 mA input limit. Measure current and the
+charge-done LED state before using either as a verification criterion.
+[Open charge measurements](../resources/not-yet-confirmed.md#nyc-charge-stat)
 
 ## Battery
 
@@ -131,27 +130,16 @@ rail without a successful panel sleep drops controller RAM.
 
 Sleep current: [nyc-sleep-current](../resources/not-yet-confirmed.md#nyc-sleep-current).
 
-Which keys request sleep is application policy (top-button hold vs
-both side keys). Electrically, GPIO4 is the stock/docs `ext1`
-**ANY_LOW** wake pin; GPIO5/6 are ordinary active-low keys and can
-use the same path. In-repo default `embassy-debug` now: Page Up
-**2 s** panel standby (sit until Page Up 1 s), Page Up **5 s** MCU
-deep sleep (Ferris, then park; the same hold can enter standby
-first), wake on GPIO5 `ext1` ANY_LOW, Page Up **1 s** to restore
-Ferris, Page Down **5 s** `Latch::release`. Power-on after that
-cut is USB-C plug (firmware latches at boot) or the stock ~3 s
-AI Voice hold. The sit below is the earlier 4 s / sleep-card
-image. In-repo default `embassy-debug` (2026-08-30,
-USB-C down, no `charge`): hold Page Down 4 s paints a sleep card,
-UART `scene=sleeping` then `embassy-debug: sleeping`, factory
-bootloader `rst:0x5 (DSLEEP)`. Wake is GPIO6 ANY_LOW. Hold 1 s
-after wake restored the same card (`scene=tones`). Early release
-after `woke` re-slept without panel init (sleep card stayed; no
-`gt911` dance). A short press while asleep still asserts the pad
-(the chip resets) and the image goes back to sleep without
-painting. Latch stayed high. The CH343 stayed enumerated; UART0
-went quiet until wake. Sit with `cargo xtask monitor` without
-`--acm-tty`. GPIO4 was not the wake pin on that image.
+The stock documentation uses GPIO4 `ext1` ANY_LOW. GPIO5 and GPIO6 are
+active-low keys that can use the same wake mechanism. In the default Embassy
+image, hold Page Up for two seconds to enter panel standby and five seconds
+for MCU deep sleep. GPIO5 wakes the MCU and a one-second Page Up hold restores
+the page. Hold Page Down for five seconds to request latch release. Restore
+power by plugging in USB-C or holding the stock AI Voice power-on key.
+
+A GPIO6 wake diagnostic confirmed deep-sleep reset and early-release
+re-sleep with the latch asserted and CH343 enumerated. Confirm the selected
+wake pin for the image under test. [Measurement record](measure.md#confirmed-live)
 
 ## Storage barriers and recovery
 
@@ -177,11 +165,8 @@ that it has physically removed VBUS.
 
 Explicit recovery deselects both SPI devices, parks MOSI and SCK low, disables
 GPIO10, holds SD CS low while unpowered, waits 100 ms, then identifies at no
-more than 400 kHz. Firmware applies the sequence; GPIO10 voltage decay and
-back-power through signal pins remain unmeasured.
-During a 30-minute 38-second physical SD/BLE/SoftAP/HTTP/display interval,
-explicit recovery remounted with the same digest-valid state record. This
-demonstrates functional recovery on that card, without measuring rail voltage.
+more than 400 kHz. GPIO10 voltage decay and back-power through signal pins
+remain unmeasured. [Storage recovery evidence](../../../../docs/storage.md#physical-validation)
 
 For battery power-loss trials, identify and remove USB VBUS from the exact
 Sticky leaf port while idle, confirm continued BLE operation on battery,

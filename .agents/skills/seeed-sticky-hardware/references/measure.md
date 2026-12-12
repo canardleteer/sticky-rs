@@ -5,10 +5,9 @@ DevKit board JSON, and compiled profiles that were never run on this
 product. Layers and conflicts: [sources.md](sources.md). The skill user
 weighs disagreements.
 
-This page records **what was seen on silicon**. It does **not** include GPIO
-numbers, GT911 addresses, or panel orientation — those still come from
-firmware pin maps. Do not record another person’s MAC, serial number, USB
-serial string, NVS, or flash image into shared docs.
+This page summarizes observed behavior. Use the subsystem references for
+pin assignments, sensor configuration, and display geometry. Keep MACs,
+serials, NVS, and flash images out of shared docs.
 
 Consuming projects supply their own host capture tools. Do not open a port
 unless a human asked.
@@ -48,38 +47,26 @@ already answers.
 
 ## Confirmed live
 
-Product-class results on a physical Sticky. No conflict with the snapshot in
-[SKILL.md](../SKILL.md). Per-unit MAC, USB serial, and factory
-`serial_number` omitted. Host-tool names below are **provenance** of how
-the fact was captured, not a requirement that every consumer use those
-commands.
+These observations apply to the tested hardware and conditions. Use the
+subsystem references for the operational setup and the
+[source conflicts](sources.md#conflicts) for unresolved discrepancies.
 
-| Item | Confirmed |
+| Item | Observation |
 | --- | --- |
-| USB-C UART | QinHeng CH343P `1a86:55d3`, product “USB Single Serial”, `cdc_acm` |
-| udev by-id | `usb-1a86_USB_Single_Serial_<SERIAL>-if00` (underscore before the serial) |
-| Chip | ESP32-S3 QFN56 **rev v0.2**, crystal **40 MHz** |
-| PSRAM / JEDEC | **8 MB** Embedded PSRAM `AP_3v3`; flash **ef 4019**, **32 MB**, eFuse **quad**, eFuse **3.3 V** |
-| ROM board-info | Reports 32 MB and `Embedded Flash`; **omits PSRAM** (already confirmed by `esptool flash-id`; do not re-run it unless asked) |
-| Secure boot / flash encryption | **Off**, `SPI_BOOT_CRYPT_CNT` 0 |
-| Factory UART `serial_number` | Printed ~**4.5–6.5 s** after an EN/RTS pulse into **run mode** (IDF `I (5672)`). Opening the ACM node does **not** reprint it. ROM download reset is a different sequence. |
-| Chunked 32 MiB read | 32 × 1 MiB at **921600** baud: ~**14 s/MiB**, ~**8 min** full dump. espflash may warn about baud > 115200; the dump completed. Stub loaded once for board-info and again for the dump. |
-| Custom `app0` + UART listen | A ~105–114 KiB `save-image` payload at factory `app0` (`0x90000`) booted. Factory 2nd-stage **ESP-IDF v5.4-dirty** logged DIO, 32 MB, and `Loaded app from partition at offset 0x90000`. Opening a 115200 listen produced a `rst:0x1 (POWERON)` log even after DTR/RTS were set inactive. Heartbeats showed raw GPIO/gauge/IMU levels (`vbus=1`, `gpio7=0` with pull-up, `gpio40=1`, `sd_cd=1`, `imu=FaceUp` while sitting on USB). I2C ACKs included GT911 `0x14` and SHT40 `0x44` on a real measure command. |
-| Operator UART session | Attended: `btn 4` / `5` / `6` on the three right-edge keys; USB-C unplug as host CH343 drop+return (firmware `vbus` edge usually lost); IMU `FaceUp` then `Landscape0` after tilt; GPIO7 stayed low with no edges; `gpio40=1` / `i=0` with `/CE` off after replug. GT911 `0x14` ACK. **No simple-debug `contacts=` line, ever.** Every attended `gt911_contacts` YAML is `timeout` / `operator_says_tried: true` / `gt911_st_max=0x00` / `gt911_int=1`. An earlier poll treated crate `NotReady` as failure and skipped status-clear; later images leave INT floating and still never set status bit `0x80`. Bunny on a physical unit does report points (100 kHz, 30 ms, tap on release). MicroSD not inserted. Restoring factory `app0` then returned stock. |
-| Embassy-debug touch listen | Default image (`git=80eaf8f` dirty), 2026-08-30. INT-high + init Status-clear: `0x14 ack`, `st=` stayed `0x00`, no `touch n=`. Rev.09 INT-low select: `gt911 int=0`, **`0x5d ack`**, `0x14 nak`, first `st=0x80`. Attended: `touch n=1` / `n=0`, `n=2`, then **`n=5`** with `gt911 st=0x85` (t=43705–44046). This FPC delivers 5 contacts (Rev.09 §1). |
-| Unattended idle UART | 2026-08-30, sit still on USB, no keys / taps / `/CE`. embassy-debug default: `latched`, INT-low dance **`0x5d ack`** / `0x14 nak`, `imu accel init ok`, `imu=FaceUp`, `gt911 st=` (`0x80` then later `0x00`), `scene=splash`. simple-debug default: latch, INT-high `0x14 ack` (that image's dance), gauge `0x0220`, SHT `t=` / RTC `vl=0`, heartbeat `vbus=1 gpio7=0 gpio40=1 sd_cd=1` and `i=0` after settle, `imu=FaceUp`. Host `vet-idle-log` accepted both captures. Does not close glass PN, corners, or CEDV. Factory `app0` restored after. |
-| Panel+SD 10 MHz | 2026-08-30. Card inserted, embassy-debug default (`SPI_MAX_HZ` 10 MHz), CS high, rail off, no SD writes. UART `scene=splash` then `btn 6` → `scene=shapes`. Operator: splash and later pages looked clean. Does not close 20 MHz, card-read, or `nyc-sd-mount`. |
-| Panel+SD 20 MHz | 2026-08-30. embassy-debug `--features spi20`. UART `spi=20000000`, `scene=splash` twice, no `epd busy timeout`. Card inserted, CS high, rail off, no SD writes. Operator: splash looked right vs the 10 MHz sit. Does not close card-read or `nyc-sd-mount`. Board `SPI_MAX_HZ` stays 10 MHz. |
-| SD read-only identify | 2026-08-30. embassy-debug `--features sd`. POWERON reprint: `sd cd=0`, `sd hz=400000 type=sdhc mid=0x03 name=SS32G`, `sd hz=10000000 ack`, `sd hz=20000000 ack`, then `spi=10000000` and `scene=splash`. No CID product serial printed. No writes. Closes `nyc-spi-ceiling`. Does not close `nyc-sd-mount`. |
-| SD FAT ReadOnly | 2026-08-30. Same `--features sd` image after identify. `sd vol=0`, eight root `sd ent` lines, `sd dir n=8`, `sd read name=MANIFEST n=64` (file size 114981; contents not printed). No writes. Closes `nyc-sd-mount`. |
-| GT911 glass corners | 2026-08-30. USB-C down, finger-pad taps near the ink corners (in one sample). Old `to_screen` (sample as 800×480): keys-side `p0=` `792,195` / `0,195`; mid left→right Y only `477→199`. After map from 480×800: first `p0=` `795,470`, `795,4`, `4,475`, `4,4`. Closes `nyc-gt911-corners`. |
-| IMU page vs USB-C | 2026-08-30. embassy-debug splash, glass facing operator. Floor → `imu=Portrait0` readable; ceiling → `Portrait180` readable. Identity landscape was RTL; after `page_to_framebuffer` mirror X, right → `Landscape0` readable and left → `Landscape180` readable. Tokens match. Closes `nyc-page-rotation`. |
-| Wi-Fi START hit-test | 2026-09-04. Default embassy-debug walk printed `scene=wifi_survey` / `scene=wifi_ap`. START taps (`p0=679,189` while `imu=Portrait0`) printed `touch n=1` but no `wifi_survey` / `wifi_ap` when hit-test used UART `to_screen` as the gray4 canvas. Undo the transmit 180° (`to_framebuffer` + `framebuffer_to_page`) and that tap is the START button. Same day, landscape OR image: FaceUp (last landscape page) on `scene=wifi_ap` printed `wifi tap page=362,53 hit=1` / `p0=362,426` then `wifi_ap state=active` (canvas page is the top strip; glass `p0=` is the bottom — OTP 180). STOP `page=382,78 hit=1` / `p0=382,401` then `state=stopped`. Operator then toggled from the empty opposite side (OR of both canvases). Hit-test is now both landscape holds = OTP 180 only. Same evening 2026-09-04, Landscape180 `wifi_survey` on the tap-canvas image: opposite `page=435,53 hit=0` / `p0=364,53`; canvas `page=452,399 hit=1` / `p0=347,399`; UART `wifi_survey count=16` then `count=18` (that canvas path is the USB-C-right strip). 2026-09-05 USB-C left, OTP-180 image (operator confirmed): survey visible `page=302,408 hit=1` / `p0=302,71` then `count=21`; SoftAP visible START `page=339,402 hit=1` / `p0=339,77` then `wifi_ap state=active`; STOP `page=323,433 hit=1` / `p0=323,46`; ghost `page=341,70 hit=0` / `p0=341,409`. Each START / result is a full OTP gray4 (whole panel). Does not close SoftAP leave-drop. |
-| SoftAP DHCP + JSON | 2026-09-04. After the hit-test fix, a host spare STA joined `sticky-rs-AP` / `sticky26` (WPA2). First sits (no CH343): DHCP `192.168.4.50`, `GET /` JSON `device` / `scene=wifi_ap` / `wifi` counts (`requests` 1 then 2). After STOP + replug + START: UART `wifi_ap state=active … clients=1`, then `wifi_http req=1 path=/`. Same DHCP / JSON `clients=1` `requests=1`. Host `nmcli` disconnect: no later `wifi_ap` decrement in a ~40 s listen. Glass still `clients=1` after that disconnect (operator, same sit). Same evening, landscape-button image, no UART (USB-C in other use): spare STA, DHCP `192.168.4.50`, `GET /` `clients=1` `requests=1` then `requests=2`. After host disconnect, operator glass `clients=0` `http=2` (leave-drop + HTTP count kept). |
-| Charge `/CE` pulse | 2026-08-30. embassy-debug `--features charge`, USB present. First sit: `ce parked gpio40=1 vbus=1 i=0`, `ce on gpio40=0 i=0`, `ce off gpio40=0 i=4581`; LED stayed green/yellow. After settle-after-disable + `hold_disabled`: `ce parked gpio40=1 vbus=1 i=0`, `ce on gpio40=0 i=0`, `ce on gpio40=0 i=5702`, `ce off gpio40=1 i=5702`. STAT followed enable and park. `i=5702` is not a 555 mA charge-set reading. Default `embassy-debug` (no `charge`) restored after: `latched`, no `ce` lines, `imu=FaceUp`. Does not close `nyc-charge-stat`. |
-| Deep sleep / GPIO6 wake | 2026-08-30. Default embassy-debug, USB-C down, `cargo xtask monitor` without `--acm-tty`. Short Page Down walked `shapes` → `legend` → `tones`. Hold 4 s: `scene=sleeping`, `embassy-debug: sleeping`, ROM `rst:0x5 (DSLEEP)`. 1 s hold after wake: `woke`, then `scene=tones` (same card). Early release: `woke` then `sleeping` with no `gt911` dance. Short press while asleep still resets the chip and the image re-sleeps without painting. Latch high; CH343 stayed enumerated. Closes `nyc-deep-sleep-wake`. Does not sit GPIO4 wake. Does not close `nyc-sleep-current`. |
-| Restore factory `app0` | 6 MiB write-bin at `0x90000` (~90 s including verify at 921600). Stock `reterminal_template` **1.1.0** (compile **Aug 7 2026**, IDF `v5.4-dirty`, **160 MHz**, Winbond **DIO**) booted; HAL blocks including `environment_sensor` ACK’d `result=ok`. |
-| Confirm after `app0` restore | After restoring factory `app0` (bring-up restore, and again after the UART learning image), a 32 × 1 MiB live read (~**463 s**) **matched** the original (no drifted regions). |
+| USB-C UART | QinHeng CH343P `1a86:55d3`, product “USB Single Serial”, bound to `cdc_acm`. Use the by-id pattern above. |
+| Chip and memory | ESP32-S3 QFN56 rev v0.2, 40 MHz crystal, 8 MB embedded PSRAM `AP_3v3`, and 32 MB quad 3.3 V flash (JEDEC `ef 4019`). ROM board-info omits PSRAM. |
+| Security | Secure boot and flash encryption were off on the tested unit. Verify the flags on the target unit before a write that requires known-disabled security. |
+| Factory UART | `serial_number` prints about 4.5–6.5 s after an EN/RTS pulse into run mode. Opening the ACM node alone does not reprint it. Keep the value private. |
+| Factory flash | A replacement app booted at `0x90000` through the factory ESP-IDF bootloader. Restoring that unit's stock app0 produced a full-flash comparison that matched its original. |
+| UART and keys | Top, middle, and bottom right-edge keys report `btn 4`, `btn 5`, and `btn 6`. Both firmware images produced idle captures accepted by `vet-idle-log` with the charger parked. |
+| GT911 contact report | INT low during reset selects `0x5D`. The Embassy register poll reported five concurrent contacts with `st=0x85`. With INT high, `0x14` ACKed but status stayed `0x00` and the simple-debug operator contact step timed out. [Touch bring-up](touch.md#on-a-physical-unit-embassy-debug) |
+| Touch mapping | Raw 480×800 samples map to the observed 800×480 glass corners. The visible START control responds to framebuffer hit testing. [Coordinate transform](touch.md#coordinate-transform-on-a-physical-unit) |
+| Display holds | Splash text was readable in all four in-plane poses using the hold map and landscape mirror. [Orientation](display.md#orientation-on-a-physical-unit) |
+| Panel SPI | Refresh was clean at 10 and 20 MHz with the card inserted, SD CS high, and its rail off. The board default remains 10 MHz. |
+| SD read-only | The `sd` diagnostic initialized an SDHC card at 400 kHz and read status at 10 and 20 MHz. FAT root enumeration and a bounded read-only file read succeeded. [MicroSD](input-storage.md#microsd-spi-shared-with-epd) |
+| Radio | Wi-Fi and BLE scans ran together. BlueZ Connect completed DisplayOnly SMP. A SoftAP client joined, received DHCP, and read the status JSON. [Radio evidence](pin-map.md#on-a-physical-unit-embassy-debug-radio-feature) |
+| Charger | With USB present, STAT followed the attended `/CE` pulse and returned high after disabled parking. The gauge readings do not establish charge-current calibration. [Open charge measurements](../resources/not-yet-confirmed.md#nyc-charge-stat) |
+| Deep sleep | GPIO6 ANY_LOW woke a diagnostic image with its latch asserted and CH343 enumerated. The image restored the selected page after the wake hold and re-slept on early release. [Wake policies](power-and-sleep.md) |
 
 ROM board-info omits PSRAM. Trust the PSRAM / JEDEC row above rather than a
 second `esptool flash-id` run. `esptool flash-id` also listed dual-core +
@@ -97,11 +84,10 @@ bar may not finish). Look for:
 - `board: init … result=ok` lines (which blocks ACK)
 - `power_en_lock` / “power latched inside”
 
-Factory firmware seen on hardware: `reterminal_template` 1.1.0 (app compile
-**Aug 7 2026 20:00:35**), ESP-IDF `v5.4-dirty`, PROD, **160 MHz**, Winbond
-**DIO** at runtime, ~5 MiB PSRAM added to the heap, instructions mapped into
-SPIRAM, 256 KiB internal reserved for DMA. 2nd-stage bootloader compile time
-**Jul 30 2026 16:19:37**.
+The observed factory image is `reterminal_template` 1.1.0, ESP-IDF
+`v5.4-dirty`, PROD. It runs at 160 MHz with Winbond DIO. Its boot log
+reports about 5 MiB of PSRAM added to the heap, instructions mapped into
+SPIRAM, and 256 KiB of internal memory reserved for DMA.
 
 HAL blocks that have ACK’d `result=ok` on a Sticky:
 
@@ -179,10 +165,9 @@ Useful, in rough order of yield:
 
 Limits, and they matter:
 
-- Firmware proves **intent and sequencing, not electrical fact**
-  ([SKILL.md](../SKILL.md#authority) layer 3). A digital-input ISR does not
-  by itself prove there is no divider; schematic Rev 01 does (GPIO9 is
-  `PWR_IN_VOLT`).
+- Use the firmware to identify intent and sequencing. Use schematic Rev 01
+  for the GPIO9 divider on `PWR_IN_VOLT` and a meter for the pin voltage.
+  [Source precedence](../SKILL.md#authority)
 - Vendor binaries are **not a source of bytes**. Do not lift LUTs, calibration
   tables, or code out of a stock image into your own project; they are
   copyrighted. Port from a licensed source instead.

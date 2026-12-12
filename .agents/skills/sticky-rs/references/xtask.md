@@ -1,8 +1,5 @@
 # cargo xtask
 
-Host tools inherit Rust 1.100 MSRV and use `espflash` 4.7,
-`fs4` 1.1, and `rmcp` 3.13.
-
 Invoke from the repo root (`cargo xtask <subcommand>`). `cargo xtask --help`
 and `cargo xtask <cmd> --help` are the flag source of truth. Keep this page
 and the root [README.md](../../../../README.md) xtask list in the same

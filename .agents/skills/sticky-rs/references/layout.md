@@ -71,8 +71,7 @@ pins, latch, rails, transforms, and typed spaces
   **library** (`default-features = false`, `serialport`);
   [`cargo-espflash`](https://crates.io/crates/cargo-espflash) is a
   binary-only Cargo plugin wrapping that crate. Do not enable
-  espflash's `cli` feature. `sticky-host`, `remote-debug-host`,
-  `remote-debug-broker`, and xtask inherit workspace MSRV 1.100. Live
+  espflash's `cli` feature. Live
   `sticky-host` methods take [`uart_lock::try_acquire`](xtask.md#uart-session-lock-shared)
   internally. New UART-touching in-repo tools reuse that same lock; do not
   invent another. UART-touching subprocesses go through
@@ -93,9 +92,7 @@ pins, latch, rails, transforms, and typed spaces
   is checked with `rumdl check` (config
   [`.rumdl.toml`](../../../../.rumdl.toml)). Do not run rumdl on vendor
   PDF extracts under the hardware skill `resources/datasheets/md/`.
-  A rustc newer than MSRV can fail that clippy on default-members
-  (`too_many_arguments`, `assertions_on_constants`). Keep the trio
-  green; do not pin an older clippy. Workspace MSRV is 1.100.
+  Use the [CI toolchain](../../../../.github/workflows/ci.yml) for this gate.
 - One workspace lockfile is committed. Pass `--locked` and keep the claimed
   MSRV. After changing `host/sticky-host/Cargo.toml`, `xtask/Cargo.toml`,
   `firmware/*/Cargo.toml`, or workspace members, refresh it with
@@ -105,6 +102,8 @@ pins, latch, rails, transforms, and typed spaces
   branch names) describes the why. Do not name private review
   scratch, review-phase labels, or finding codes. Gitignored notes
   under `developer-data/` may.
+- Follow the root [documentation guidance](../../../../AGENTS.md#documentation)
+  for references, comments, and dependency rationale.
 - Silicon discovery and device I/O use `cargo xtask`. Do not add a parallel
   `esptool` / `espflash` CLI recipe when xtask already answers. Host-only
   `cargo xtask build-fw` wraps `cargo +esp` and `espflash save-image` (no

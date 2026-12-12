@@ -198,24 +198,17 @@ until that same class of document says so. Still not a 105-byte
 ESPHome preset: `mirror_x`, 10 MHz, no packed 180° rotate. Bunny on a
 physical unit: `mirror_x` + 180° packed rotate.
 
-- Flash the ESPHome e-paper example, draw a known corner. Confirmed whether
-  the preset already matches a physical unit or needs the extra rotate. A
-  2026.8.2 Playground `.factory.bin` is a merge (app at `0x10000`); extract
-  that slice for `flash-app`. An incomplete write here did not sit
-  orientation.
+- Draw a known corner using the ESPHome preset and check its orientation on
+  glass. Use a verified app-only payload for `flash-app`. A merged Playground
+  `.factory.bin` requires extracting and validating the application slice.
 
 ### nyc-charge-stat
 
-Schematic: GPIO40 is BQ25616 STAT. UART read **high** with `/CE` parked
-and gauge `i=0`. That is not a charge proof. Default in-repo images
-park `/CE`. embassy-debug `--features charge` on USB (2026-08-30,
-settle after disable): STAT followed enable and park
-(`gpio40=1` → `0` → `1`). Gauge `i=` went `0` → `5702` while
-enabled (not a 555 mA charge-set number). First sit left STAT low
-and the charger LED green/yellow.
-
-- Charge-to-done and a credible current scale are still open. Do
-  not leave `/CE` enabled in default images.
+GPIO40 is BQ25616 STAT. With USB present, STAT followed an attended `/CE`
+pulse and returned high after disabled parking and settling. This confirms
+the STAT transition. The reported gauge samples do not establish a credible
+charge-current scale or charge-to-done behavior. Keep `/CE` parked in default
+images.
 
 ### nyc-gpio7-edge
 

@@ -328,10 +328,9 @@ const fn scale(value: u32, from: u32, to_max: u32) -> u32 {
 
 /// Maps a GT911 sample onto the physical 800x480 screen.
 ///
-/// The chip reports **portrait 480x800**, not panel 800x480. USB-C down,
-/// keys on the right (2026-08-30 sit): `(0, 0)` is near USB, away from
-/// keys; `(Pw - 1, 0)` is near USB, next to keys; `(0, Ph - 1)` is far
-/// from USB, away from keys.
+/// The chip reports **portrait 480x800**. With USB-C down and keys on the
+/// right, `(0, 0)` is near USB and away from the keys. `(Pw - 1, 0)` is near
+/// USB and next to the keys. `(0, Ph - 1)` is far from USB and the keys.
 ///
 /// 1. `fb_x = scale(min(cy, Ph - 1), Ph - 1, W - 1)`
 /// 2. `fb_y = scale(min(cx, Pw - 1), Pw - 1, H - 1)`
@@ -452,8 +451,7 @@ mod tests {
 
     #[test]
     fn treating_a_sample_as_panel_sized_compresses_the_keys_axis() {
-        // The 2026-08-30 sit: keys-side glass corners printed y≈195 when
-        // `to_screen` scaled cx as if the range were 800, not 480.
+        // Using the panel width to scale raw X pulls the keys-side corner inward.
         let (_, sy) = to_screen(DIGITIZER_WIDTH - 1, 0);
         assert_eq!(sy, 0);
         let old_sy =

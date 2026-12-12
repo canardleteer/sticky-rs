@@ -2,12 +2,10 @@
 //!
 //! This crate holds what is true about the *board*: pin numbers, the power
 //! latch, rail settle times, panel geometry, the touch transform, the
-//! [`view`] canvas, and the enclosure's orientation mapping. Chip register knowledge lives in the
-//! device driver crates, and MCU knowledge lives in the firmware — so this
-//! crate depends on `embedded-hal` 1.0 only and is fully host-testable.
-//! Four named coordinate spaces live in [`coords`]: mix a
-//! [`coords::GlassPoint`] (UART `p0=`) into a gray4 hit-test and the
-//! first sit misses.
+//! [`view`] canvas, and the enclosure's orientation mapping. Device drivers
+//! own chip registers and the firmware owns MCU setup. The board crate is
+//! host-testable through `embedded-hal` traits. Use [`coords::FramebufferPoint`]
+//! for gray4 hit testing and [`coords::GlassPoint`] for UART `p0=`.
 //!
 //! It is deliberately thin. It is not a second abstraction layer over
 //! `esp-hal`. The crate README maps schematic Rev 01 plus Seeed /

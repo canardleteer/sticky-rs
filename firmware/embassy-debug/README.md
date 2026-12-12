@@ -171,17 +171,8 @@ image uses Rev.09 §6.1 address select (400 kHz cap, INT=0 then
 INT=1, no init status-clear, points at `Register::Points`). Look
 for `gt911 addr dance` at boot.
 
-### What we already learned on this unit
-
-2026-08-30, default image (`git=80eaf8f` dirty). INT-high + init
-Status-clear ACKed `0x14` and stayed at `st=0x00` with no
-`touch n=`. INT-low address select: `gt911 int=0`, `0x5d ack`,
-first `st=0x80`. Attended taps printed `touch n=1` / `n=2` /
-**`n=5`** and `gt911 st=0x85`. This FPC delivers five contacts
-(Rev.09 §1). USB-down finger-pad taps near the ink corners (in one
-sample) after the 480×800 `to_screen` map: `795,470`, `795,4`,
-`4,475`, `4,4`. Facts:
-[touch.md](../../.agents/skills/seeed-sticky-hardware/references/touch.md#on-a-physical-unit-embassy-debug).
+See [GT911 bring-up and touch geometry](../../.agents/skills/seeed-sticky-hardware/references/touch.md#on-a-physical-unit-embassy-debug)
+for the address sequence and expected contact limit.
 
 ## Microphone Test Instructions
 
@@ -276,33 +267,12 @@ same) means the mux, slot, or rail is wrong, and should not be
 considered a passing test. Do not treat that result as closing
 [`nyc-mic-pdm`](../../.agents/skills/seeed-sticky-hardware/resources/not-yet-confirmed.md#nyc-mic-pdm).
 
-### What we already learned on this unit
+### Check the microphone path
 
-Desk notes from one session in one room. “Quiet” here is relative —
-  fans were on — not a chamber measurement.
-
-- A leftover `monitor` can own the CH343. `lsusb` still shows QinHeng
-  `1a86:55d3`, but `detect-connected` / `flash-app` see no serial port.
-  Ctrl-C that listen. `kill -9` leaves the USB interfaces unbound —
-  unplug and replug once.
-- In that room, with fans on, energy sat around
-  `rms` 1209 / `peak` 2580.
-- Covering as many holes as we could only moved that to about
-  `rms` 1040–890 / `peak` 2940–2640. Same band. That leftover floor is
-  the PDM path, not the room.
-- A whistle jumped to `rms` 2770–6749 and `peak` 13421, then clipped
-  at 32768 (16-bit full scale). That is a live capsule, not a stuck
-  rail.
-- A phone tone at the USB-C-edge hole, dump with the buzzer off
-  (`hz=0`), left the quiet floor (`rms` ~1900 / `peak` ~5200–5400).
-  After the usual `0` / spike / DC prefix, the last ~64 samples of
-  each window are a sine with about a 36–40-sample period. That is
-  through-hole, not GPIO48. One phone, not a lab oscillator.
-
-`nyc-mic-pdm` is still open: we have energy, a GPIO48 ~16-sample
-period, and a through-hole ~36–40-sample period, not slot / polarity
-/ settle / deep-sleep pad reclaim. Facts:
-[sensors.md](../../.agents/skills/seeed-sticky-hardware/references/sensors.md#on-a-physical-unit-embassy-debug-mic-feature).
+If every window reads zero or full scale, check the PDM pin mux, rail enable,
+and channel selection. The energy output includes the DC offset. Use a
+buzzer-off PCM dump and a tone at the microphone hole to inspect the waveform
+after the startup transient. [Microphone evidence](../../.agents/skills/seeed-sticky-hardware/references/sensors.md#on-a-physical-unit-embassy-debug-mic-feature)
 
 ## Radio Test Instructions
 
@@ -382,11 +352,8 @@ fail if Step 3 already printed both radios.
 
 ### Step 5: Observe and report
 
-- **Both radios**: `wifi n=` and `ble n=` both appear in one
-  `monitor` session. That is concurrent use. On a physical unit: one listen
-  printed `wifi n=8` (line cap) and `ble n=` well over 100, with
-  `imu=` still running. Facts:
-  [pin-map.md](../../.agents/skills/seeed-sticky-hardware/references/pin-map.md#on-a-physical-unit-embassy-debug-radio-feature).
+- **Both radios**: Expect `wifi n=` and `ble n=` in one
+  `monitor` session while `imu=` continues reporting.
 - **Fail**: hang, panic, or only one of `wifi` / `ble` ever prints.
 
 This is a stack / RF-cal-after-`flash-app` check, not an NYC pin. Do
@@ -495,9 +462,8 @@ If BLE never starts, you should see `pair fail=ble_start` (or
 - **Fail**: hang, panic, a PIN before you tap the phone, or a
   `pair` line that includes a MAC.
 
-On a physical unit a host BlueZ Connect typed the UART passkey:
-`pair ok`, and the pair card showed `Paired`. A phone Settings
-sit is still a valid second path.
+For a host BlueZ check, follow the
+[pairing workflow](AGENTS.md#bluetooth-pairing-verification-workflow).
 
 ## Remote-debug Test Instructions
 
@@ -611,8 +577,7 @@ Wi-Fi card unless you mean to start the radio.
 name). Those planes are the last composed DRAW (pre-rotation
 800×480), not a live glass photo. A second `get-snapshot` with
 a different nonce should fail busy until you ack or
-`snapshot-clear`. If a get fails (`frame: Version` used to mean
-the host reassembled ATT notifies backwards), clear then retry.
+`snapshot-clear`. Clear the frozen slot before retrying a failed capture.
 
 ### Step 6: Optional — reboot the device
 
@@ -781,12 +746,8 @@ leaves the hotspot up until sleep or power-off.
 - **Fail**: hang, panic, a neighbor SSID or MAC on UART, or a
   SoftAP that stays up after latch power-off.
 
-A host `nmcli` / `curl` sit is optional and only when you asked
-for it. On a physical unit a spare host STA joined
-`sticky-rs-AP`, got `192.168.4.50`, and `GET /` returned JSON
-with `device`, `scene=wifi_ap`, and `wifi` counts
-(`clients=1`, `requests` 1 then 2). After that host left,
-the glass showed `clients=0` and `http=2`.
+For an explicitly requested host test, use the
+[host adapter procedure](AGENTS.md#wi-fi-survey-and-softap-verification-workflow).
 
 ## Touch validation test instructions
 
@@ -897,13 +858,10 @@ embassy-debug: ce on gpio40=0 i=5702
 embassy-debug: ce off gpio40=1 i=5702
 ```
 
-`gpio40=1` parked and `gpio40=0` while enabled is the STAT proof.
-A second `ce on` is the end of the 2 s window. `ce off` is after a
-settle (and `hold_disabled` if STAT was still low). On a physical unit STAT
-was `1→0→1` only with that settle. `i=` is BQ27220 `Current()`
-(sheet: mA, positive is charge). `0` at 200 ms and `5702` at 2 s
-is not the schematic ~555 mA set. `ce skip no-vbus` means GPIO9
-was low; `/CE` stayed parked.
+Expect STAT high when parked and low while enabled. The second `ce on`
+marks the end of the two-second window. `ce off` follows the settle interval.
+The gauge's reported `i=` values are diagnostic and do not establish the
+charge current. `ce skip no-vbus` means GPIO9 was low and `/CE` stayed parked.
 
 Keys, glass, and `imu=` still run after the pulse. `/CE` stays
 parked for the rest of the listen.

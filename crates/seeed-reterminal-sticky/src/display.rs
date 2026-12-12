@@ -103,8 +103,7 @@ pub const fn page_to_framebuffer(px: u16, py: u16, rotation: PageRotation) -> Op
     Some(match rotation {
         PageRotation::Portrait0 => (WIDTH - 1 - py, HEIGHT - 1 - px),
         PageRotation::Portrait180 => (py, px),
-        // Identity landscape printed Latin right-to-left on a physical unit
-        // (2026-08-30). Mirror X; 180 stays the other landscape hold.
+        // Landscape0 mirrors X for left-to-right ink. Landscape180 mirrors Y.
         PageRotation::Landscape0 => (WIDTH - 1 - px, py),
         PageRotation::Landscape180 => (px, HEIGHT - 1 - py),
     })
@@ -155,17 +154,10 @@ pub const fn screen_to_framebuffer(sx: u16, sy: u16) -> Option<(u16, u16)> {
 
 /// Canvas to invert for a gray4 page hit-test.
 ///
-/// Pass [`crate::touch::to_framebuffer`]. Every hold flips Y; landscape
-/// also flips X (OTP `set_gray` 180°). Portrait flip Y is a page-space
-/// mirror X on the 480-wide page: a 2026-09-08 `scene=targets`
-/// `imu=Portrait0` sit, tap visible top-left, printed `p0=73,399` /
-/// `page=399,73` / `expect=80,80` until this flip (Wi-Fi START is wide
-/// enough that the same mirror still hit). Do not apply the landscape
-/// full 180° on portrait — that is the 2026-09-04 `p0=679,189` miss.
-/// Do not OR both landscape canvases: a 2026-09-04 `wifi_ap` sit
-/// toggled from the empty opposite side. A 2026-09-05 USB-C-left sit
-/// fired SoftAP from the USB-C-right strip until L180 used this same
-/// OTP 180°.
+/// Pass [`crate::touch::to_framebuffer`]. Every hold flips Y. Portrait maps
+/// that flip to page-space X. Both landscape holds also flip X for the OTP
+/// `set_gray` 180° transmit. Use one transform per hold so the opposite
+/// edge of the glass remains inactive.
 #[must_use]
 pub const fn gray4_touch_framebuffer(
     fx: u16,
@@ -183,10 +175,8 @@ pub const fn gray4_touch_framebuffer(
 
 /// Framebuffer inject that [`View::map_touch_point`] maps back to `page`.
 ///
-/// Inverse of gray4 hit-test: [`page_to_framebuffer`] then
-/// [`gray4_touch_framebuffer`] (an involution). Not the compose
-/// canvas alone — portrait flip-Y is why a 2026-09-08 top-left
-/// tap missed until that flip. Do not OR landscape 180°.
+/// The inverse gray4 hit test maps the page to its compose framebuffer,
+/// then applies [`gray4_touch_framebuffer`], which is self-inverse.
 ///
 /// Use this for remote-debug `TouchSpace::PAGE` and host `--page`.
 #[must_use]
@@ -507,7 +497,7 @@ mod tests {
         assert_eq!(framebuffer_to_page(800, 0, PageRotation::Landscape0), None);
         // embassy-debug UART `p0=` is `to_screen`. Gray4 writes the
         // pre-rotation canvas. Undo the transmit 180°, then invert.
-        // Sit: survey START at `p0=679,189` while `imu=Portrait0`.
+        // Portrait0 survey START sample in UART glass coordinates.
         let (fx, fy) = screen_to_framebuffer(679, 189).expect("on panel");
         let (px, py) = framebuffer_to_page(fx, fy, PageRotation::Portrait0).expect("in page");
         assert!((50..430).contains(&px));
@@ -626,11 +616,8 @@ mod tests {
         );
     }
 
-    /// 2026-09-08 `scene=targets`, `imu=Portrait0`. Tap the visible
-    /// top-left disk: UART `p0=73,399` printed `page=399,73`
-    /// `expect=80,80` (miss, page mirror X) until portrait gray4
-    /// flipped Y. Centre (`expect=240,400`) still hits because it
-    /// sits on the midline.
+    /// A Portrait0 corner tap checks the necessary framebuffer Y flip.
+    /// A center tap alone cannot detect a page-space X mirror.
     #[test]
     fn portrait0_visible_top_left_is_page_top_left() {
         let (fx, fy) = screen_to_framebuffer(73, 399).expect("on panel");

@@ -411,7 +411,7 @@ mod tests {
             let corner = target_mark(1, w, h);
             assert_eq!((corner.x, corner.y), (TARGET_INSET_PX, TARGET_INSET_PX));
             if matches!(rotation, PageRotation::Portrait0) {
-                // 2026-09-08 sit: visible top-left `p0=73,399`.
+                // Glass sample near the visible Portrait0 top-left mark.
                 let tap = seeed_reterminal_sticky::display::screen_to_framebuffer(73, 399)
                     .expect("on panel");
                 let page = view

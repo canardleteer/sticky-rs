@@ -321,9 +321,8 @@ pub enum StatPinState {
 /// On the reTerminal Sticky the net is STAT (schematic Rev 01): low while
 /// charging when `/CE` is enabled, high after park. A read immediately
 /// after disable can still be low; wait, then [`Charger::hold_disabled`]
-/// if it has not risen. This driver still does not guess
-/// `is_charging()`. Gauge `Current()` on that sit lagged (~2 s) and
-/// did not print the schematic ~555 mA set.
+/// if it has not risen. Use STAT to verify the pin transition. Gauge
+/// `Current()` can lag the transition and does not verify charge current.
 #[derive(Debug)]
 pub struct ChargeStatus<P> {
     pin: P,

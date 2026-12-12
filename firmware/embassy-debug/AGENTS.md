@@ -92,43 +92,14 @@ Live-ask, never-erase, and flash I/O: root
   `Paired`). Walkthrough (rustdoc on private items too):
   [src/pair.rs](src/pair.rs). How-to:
   [README.md](README.md#pair-test-instructions).
-- Wi-Fi: default image includes survey + WPA2 SoftAP cards
-  (`scene=wifi_survey` / `scene=wifi_ap`), idle until a tap.
-  Starting one mode stops the other. UART is
-  `wifi_survey count=` / `wifi_ap` / `wifi_http` — never a
-  neighbor SSID, BSSID, or station MAC. SoftAP may print the
-  fixed demo SSID/pass (`sticky-rs-AP` / `sticky26`). No factory
-  NVS. Walking away does not auto-stop; deep sleep and latch
-  power-off tear SoftAP down. On a physical unit (2026-09-04):
-  Page Down printed both scene tokens; START taps printed
-  `touch n=1` but **no** `wifi_survey` / `wifi_ap` until
-  hit-test used `to_framebuffer` + `framebuffer_to_page` (UART
-  `p0=` is `to_screen` / glass). Landscape START still
-  missed after that: gray4 `set_gray` writes
-  `(W-1-x, H-1-y)` and landscape `page_to_framebuffer` is
-  mirror-X only, so ink is the OTP 180 of the canvas.
-  Landscape0 uses only that complement; Landscape180 uses
-  the same OTP 180° (USB-C left). Portrait inverts the tap
-  canvas. Do not OR both: the OR
-  image toggled the empty opposite side (operator, same
-  sit). Confirmed on a physical unit (2026-09-04): FaceUp
-  with the last landscape page, `wifi tap page=362,53
-  hit=1` and glass `p0=362,426`, then `wifi_ap
-  state=active`; STOP `page=382,78 hit=1`; second START
-  then `imu=Landscape180`. SoftAP
-  join / `GET /` is **host-verified**
-  (2026-09-04): spare STA, DHCP `192.168.4.50`, JSON
-  `device` / `scene=wifi_ap` / `wifi` counts. After STOP +
-  replug + START: UART `wifi_ap … clients=1` then
-  `wifi_http req=1 path=/`. Host disconnect produced no later
-  `wifi_ap` decrement on that image. Leave now keeps one event
-  subscriber, emits the new count, and wakes gray4; SoftAP idle
-  timeout is 10 s. Same evening, landscape-button image, no
-  UART: after host disconnect the operator glass showed
-  `clients=0` and `http=2`. Do not
-  combine with `mic`, `radio`, `charge`, or `sd`. Walkthrough:
-  [src/wifi.rs](src/wifi.rs). How-to:
-  [README.md](README.md#wifi-test-instructions).
+- Wi-Fi: the default image provides passive survey and WPA2 SoftAP cards
+  (`scene=wifi_survey` / `scene=wifi_ap`). A tap starts the mode and stops
+  the other radio mode. Leaving a card keeps Wi-Fi active. Deep sleep and
+  latch power-off stop it. Survey UART reports counts and the SoftAP may
+  print its fixed demo credentials. Keep neighbor SSIDs and unit identifiers
+  off UART. The radio uses no factory NVS. The same event subscriber handles
+  station joins and leaves throughout a SoftAP session.
+  [Code](src/wifi.rs) and [operator procedure](README.md#wifi-test-instructions).
 - Remote desk debug: `--features remote-debug` is **not default**
   and is **insecure**. It packs with default `pair` + `wifi` + `storage` (not
   an exclusive sit). Snapshot is the last composed **DRAW** planes
@@ -331,7 +302,7 @@ Packs with `pair` (BLE stays in `pair.rs`; this path owns
 | Auth | WPA2-Personal only (`sticky26`) |
 | Gateway | `192.168.4.1/24` |
 | HTTP | `GET /` JSON on port 80 (`device`, `scene`, `wifi.{hotspot,ssid,clients,requests}`) |
-| Survey | Channels 1–13; top **4** APs by RSSI on glass; UART counts only |
+| Survey | Scan the radio's allowed channels and show the four strongest APs on glass. UART reports counts. |
 
 WPA3/SAE is unavailable in the precompiled `esp-radio` ESP32-S3
 wireless blob — do not advertise WPA3 on glass. No foreign
@@ -345,74 +316,31 @@ Walking away from SoftAP/survey does **not** auto-stop. Deep
 sleep and latch power-off stop the hotspot (`sleep::is_requested`
 tears it down before `Latch::release`).
 
-On a physical unit (2026-09-04) the walk printed
-`scene=wifi_survey` / `scene=wifi_ap`. A START tap that used
-UART `to_screen` as if it were the gray4 canvas produced **no**
-radio line (`p0=679,189` while `imu=Portrait0` mapped to the
-top of the portrait page). Hit-test must use `to_framebuffer`
-then `framebuffer_to_page`. Both landscape holds use only the
-OTP `set_gray` 180° of that canvas (USB-C left sat 2026-09-05:
-visible START missed until L180 matched L0). Do not OR both. After
-the portrait fix, a host spare STA
-joined `sticky-rs-AP` / `sticky26`: DHCP `192.168.4.50`,
-`GET /` JSON `device` / `scene=wifi_ap` /
-`wifi.{hotspot,ssid,clients,requests}` (`clients=1`,
-`requests=1`). First DHCP lease was `.50`. After STOP +
-replug + START: UART `wifi_ap state=active … clients=1` then
-`wifi_http req=1 path=/`. Host `nmcli` disconnect produced no
-later `wifi_ap` line. Glass still `clients=1` after that
-disconnect (same sit).
+Use `to_framebuffer` for tap input and the page map for the current hold.
+Portrait flips framebuffer Y before the inverse map. Both landscape holds
+use one OTP 180° transform. Check the visible control and the opposite
+edge to catch a second active region.
 
-Always offer the human the option to join from their own phone
-or PC. A host STA check is allowed only when the human
-**explicitly asked** for that sit.
+Always offer the human the option to join from their own phone or PC.
+Use a host STA only when the human explicitly requests that live test.
 
-1. **Channel survey.** Human walks to `scene=wifi_survey` and taps
-   `[ START SURVEY ]` (portrait or landscape; both landscape
-   holds use only the OTP 180° canvas). UART prints `wifi tap page=… hit=1`
-   then `wifi_survey count=… ch1=… ch6=… ch11=… other=…`.
-   START and the result each run a **full OTP gray4** (whole
-   panel). Extra hits while scanning toggle stop/start and
-   queue more waveforms.    On a physical unit (2026-09-04)
-   Landscape180 tap-canvas image: opposite `page=435,53 hit=0`;
-   canvas `page=452,399 hit=1`; then `wifi_survey count=16` /
-   `count=18`. 2026-09-05 USB-C left, OTP-180 image: visible
-   `page=302,408 hit=1` / `p0=302,71` then `count=21`; SoftAP
-   visible START `page=339,402 hit=1` / `p0=339,77` then
-   `state=active`; ghost `page=341,70 hit=0` / `p0=341,409`.
-   Glass shows
-   occupancy and the strongest APs. Starting survey tears down an
-   active SoftAP.
-2. **SoftAP + JSON HTTP.** Human walks to `scene=wifi_ap` and taps
-   `[ START HOTSPOT ]` (Landscape0 OTP 180° sat 2026-09-04:
-   `page=362,53 hit=1` / `p0=362,426`; OR image also
-   toggled the empty opposite side).
-   Glass shows SSID, password, URL, client
-   count, and HTTP request count. UART prints
-   `wifi_ap state=active ssid=sticky-rs-AP …`.
-3. **Host-agent SoftAP check** (when the human asks for a live
-   test and a spare host Wi-Fi adapter is available):
-   - Listen with `cargo xtask monitor` (not `--acm-tty`) for
-     `wifi_ap` / `wifi_http`.
-   - Scan: `nmcli dev wifi list ifname IFACE`.
-   - Connect:
+1. **Channel survey.** Walk to `scene=wifi_survey` and tap
+   `[ START SURVEY ]`. Expect `wifi tap page=… hit=1` and
+   `wifi_survey count=… ch1=… ch6=… ch11=… other=…`. Both START and
+   the result refresh the whole panel. The card shows channel occupancy
+   and the strongest APs.
+2. **SoftAP and HTTP.** Walk to `scene=wifi_ap` and tap
+   `[ START HOTSPOT ]`. Expect `wifi_ap state=active` on UART and
+   credentials, URL, and counts on the card.
+3. **Host STA check with an explicit live ask.** Use a spare adapter and
+   listen with `cargo xtask monitor` via USB CDC.
+   - Scan with `nmcli dev wifi list ifname IFACE` and join with
      `nmcli dev wifi connect sticky-rs-AP password sticky26 ifname IFACE`.
-   - Fetch: `curl -s http://192.168.4.1/` and confirm JSON
-     `device` / `scene` / `wifi` fields; UART should print
-     `wifi_http`.
-   - Disconnect and confirm the client count drops on glass /
-     UART (`wifi_ap … clients=0`) and a gray4 refresh. A
-     2026-09-04 host `nmcli` disconnect left glass at
-     `clients=1` (subscriber was recreated each wait; UART
-     used `fetch_update`'s previous value). Firmware now keeps
-     one subscriber, emits the new count, and sets SoftAP idle
-     timeout 10 s for a USB STA that does not deauth. Same
-     evening, landscape-button image, no UART (USB-C in other
-     use): spare STA, DHCP `192.168.4.50`, `GET /`
-     `clients=1` `requests=1` then `requests=2`. After host
-     disconnect, operator glass `clients=0` `http=2`.
-     Landscape START/STOP did the right thing on glass.
-   - Do not print a station MAC.
+   - Fetch `curl -s http://192.168.4.1/`. Expect `device`, `scene`,
+     and `wifi` in the JSON and `wifi_http` on UART.
+   - Disconnect the adapter and check for `wifi_ap … clients=0` and a
+     display refresh. Allow the SoftAP idle timeout for stations that
+     leave without deauthenticating. Keep the station MAC out of logs.
 
 Keys still walk pages. AI Voice is not a start/stop. Touch
 START/STOP uses composed page coords

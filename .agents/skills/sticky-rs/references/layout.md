@@ -83,8 +83,9 @@ pins, latch, rails, transforms, and typed spaces
   full gate: that trio, host `--all-features` and
   `ssd1677-gray4 --no-default-features`, firmware `cargo +esp` clippy,
   `rumdl check`, `buf lint` (cwd `protos/`), `cargo machete`, and
-  `cargo audit`. Host checks use system libclang when espup exports its
-  Xtensa Clang settings. Firmware keeps the exported settings for bindgen.
+  `cargo audit`. Add `--release-firmware` to build the release payloads
+  and check them against factory `app0`. Host checks use system
+  libclang for bindgen. Firmware uses espup's Xtensa Clang settings.
   Do not advertise
   `cargo test --workspace` (that pulls Xtensa firmware members).
   rust-analyzer excludes those packages via

@@ -63,7 +63,7 @@ exactly one QinHeng CH343 (`1a86:55d3`).
 | `diff-learn-uart` | no | Host-only compare of two reports or factory serials |
 | `vet-idle-log` | no | Host-only. Check a `monitor` capture for unattended embassy-debug or simple-debug tokens |
 | `build-fw` | no | Host-only. `cargo +esp` + `save-image` for `simple-debug` or `embassy-debug`. Default embassy-debug includes `pair` + `wifi` + `storage`. `--features operator` / `mic` / `radio` / `pair` / `wifi` / `spi20` / `sd` / `charge` / `remote-debug` / `storage-test` |
-| `ci` | no | Host-only CI gate (fmt, host clippy/test, firmware clippy, rumdl, `buf lint`, machete, audit) |
+| `ci` | no | Host tests and lints, Xtensa Clippy, Markdown and protobuf lint, dependency checks and audit. `--release-firmware` also builds and validates four ESP32-S3 app payloads against factory `app0` |
 | `monitor` | yes | UART0 at 115200 |
 | `remote-debug` | live BLE; UART on auto-PIN | Encrypted GATT after DisplayOnly pair. `connect` starts a detached ConnectRPC owner and returns `pairing`; poll `status` until `connected` (CLI `--wait` polls). Inject / snapshot / `logs` / `list-targets` are RPC. `get-snapshot` JSON includes the page PNG path and `pageWidth` / `pageHeight` from `hold`. `disconnect` drops one GATT session (empty map also shuts the owner down). `serve` is an optional foreground log. `storage` controls status, provisioning, verification, stress, rail recovery, quiescence and package staging; commands report their own completion. `reboot` drains storage before resetting the embedded MCU; `--force` bypasses that barrier. `--mcp` is the same client, this subtree only |
 

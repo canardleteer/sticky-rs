@@ -94,8 +94,10 @@ Agent / toolchain:
    boxes empty. Return with short Page Up presses.
 3. **Advance the targets**. On Touch Validation, tap one disk or complete one
    slide. Wait for the next mark before touching again. The final slide brings
-   back the center disk. A full-screen grayscale update can flash black
-   during a single refresh.
+   back the center disk. Entry and rotation use a full monochrome refresh.
+   With the Sticky held steady, look for the old mark to clear and the next
+   one to appear while the rest of the card stays steady. After 20 partial
+   updates, the next mark uses a full refresh to clear residual marks.
 4. **Check the trace**. If a temporary activation trace is available, run
    `cargo xtask monitor --output developer-data/display-refresh.log` after the
    flash. Look for one activation and a completed BUSY pulse per card or mark

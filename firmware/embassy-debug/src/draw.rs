@@ -17,14 +17,15 @@
 //! - Landscape holds: 800×480 ([`display::WIDTH`] × [`display::HEIGHT`]).
 //!
 //! Gray4 pixels go through [`set_gray`], which already writes
-//! `(WIDTH-1-x, HEIGHT-1-y)`. 1-bit shapes write the pre-rotation canvas
+//! `(WIDTH-1-x, HEIGHT-1-y)`. Shapes and targets write the 1-bit compose plane
 //! and let [`rotate180_mono`](ssd1677_gray4::planes::rotate180_mono) finish
 //! the same 180°. Do not also `mirror_x_plane` (that reverse_bits 8-pixel
 //! bands on the USB-down page).
 //!
 //! Refresh kinds stay with the caller: OTP gray4 for splash / legend /
-//! tones / pair / Wi-Fi / targets / sleep; OTP 1-bit full for shapes. Koch timing
-//! is glass only — no UART microsecond token.
+//! tones / pair / Wi-Fi / sleep, monochrome full for shapes, and monochrome
+//! full and partial for targets. Koch timing is glass only — no UART
+//! microsecond token.
 
 use core::fmt::Write;
 
@@ -306,17 +307,12 @@ pub(crate) fn draw_tones(bw: &mut [u8], red: &mut [u8], rotation: PageRotation) 
 
 /// Touch-validation card: one page-space mark at a time.
 ///
-/// Dots are a filled disk plus a ring. Slides are a midline bar.
+/// Tap targets have a black disk and ring. Slides use a black midline bar.
 /// The display task supplies a captured mark in page pixels for `rotation`.
-/// Completing the walk does not clear to white — the next paint is
-/// the centre dot again.
-pub(crate) fn draw_targets(
-    bw: &mut [u8],
-    red: &mut [u8],
-    rotation: PageRotation,
-    mark: TargetMark,
-) {
-    clear_gray(bw, red, gray::WHITE, rotation);
+/// The walk wraps to the centre dot. Rendering into the caller's 1-bit
+/// plane performs no SPI I/O, so it can also reconstruct the last frame.
+pub(crate) fn draw_targets(buf: &mut [u8], rotation: PageRotation, mark: TargetMark) {
+    buf.fill(WHITE);
     let (page_w, page_h) = rotation.page_size();
     let cx = i32::from(page_w) / 2;
     let style = MonoTextStyle::new(&FONT_10X20, BinaryColor::On);
@@ -326,7 +322,7 @@ pub(crate) fn draw_targets(
         style,
         Alignment::Center,
     )
-    .draw(&mut GrayInk::new(bw, red, 1, rotation));
+    .draw(&mut MonoInk::new(buf, rotation));
     let hint = match mark.kind {
         TargetKind::Dot => "Tap the disk",
         TargetKind::SlideX => "Slide along the line",
@@ -338,45 +334,19 @@ pub(crate) fn draw_targets(
         i32::from(page_h.saturating_sub(24))
     };
     let _ = Text::with_alignment(hint, Point::new(cx, hint_y), style, Alignment::Center)
-        .draw(&mut GrayInk::new(bw, red, 1, rotation));
+        .draw(&mut MonoInk::new(buf, rotation));
     match mark.kind {
         TargetKind::Dot => {
-            fill_disk_gray(bw, red, mark.x, mark.y, mark.r, gray::BLACK, rotation);
-            stroke_disk_gray(
-                bw,
-                red,
-                mark.x,
-                mark.y,
-                mark.r.saturating_add(6),
-                gray::DARK_GRAY,
-                rotation,
-            );
+            fill_disk_mono(buf, mark.x, mark.y, mark.r, rotation);
+            stroke_disk_mono(buf, mark.x, mark.y, mark.r.saturating_add(6), rotation);
         }
         TargetKind::SlideX => {
             let y = mark.y.saturating_sub(6);
-            fill_rect_gray(
-                bw,
-                red,
-                16,
-                y,
-                page_w.saturating_sub(32),
-                12,
-                gray::BLACK,
-                rotation,
-            );
+            fill_rect_mono(buf, 16, y, page_w.saturating_sub(32), 12, rotation);
         }
         TargetKind::SlideY => {
             let x = mark.x.saturating_sub(6);
-            fill_rect_gray(
-                bw,
-                red,
-                x,
-                16,
-                12,
-                page_h.saturating_sub(32),
-                gray::BLACK,
-                rotation,
-            );
+            fill_rect_mono(buf, x, 16, 12, page_h.saturating_sub(32), rotation);
         }
     }
 }
@@ -1338,16 +1308,9 @@ fn clear_gray(bw: &mut [u8], red: &mut [u8], tone: u8, rotation: PageRotation) {
     fill_rect_gray(bw, red, 0, 0, page_w, page_h, tone, rotation);
 }
 
-/// Filled disk in page pixels (inclusive radius).
-fn fill_disk_gray(
-    bw: &mut [u8],
-    red: &mut [u8],
-    cx: u16,
-    cy: u16,
-    radius: u16,
-    tone: u8,
-    rotation: PageRotation,
-) {
+/// Ink the filled disk up to its inclusive radius, clipped to the current
+/// page. The caller rotates the 1-bit compose plane before SPI2 transfer.
+fn fill_disk_mono(buf: &mut [u8], cx: u16, cy: u16, radius: u16, rotation: PageRotation) {
     let (page_w, page_h) = rotation.page_size();
     let r2 = u32::from(radius).saturating_mul(u32::from(radius));
     let x0 = cx.saturating_sub(radius);
@@ -1363,25 +1326,18 @@ fn fill_disk_gray(
                 .saturating_mul(dx.unsigned_abs())
                 .saturating_add(dy.unsigned_abs().saturating_mul(dy.unsigned_abs()));
             if d2 <= r2 {
-                set_gray_page(bw, red, x, y, tone, rotation);
+                set_black_page(buf, x, y, rotation);
             }
         }
     }
 }
 
-/// One-pixel ring at `radius` (page pixels).
-fn stroke_disk_gray(
-    bw: &mut [u8],
-    red: &mut [u8],
-    cx: u16,
-    cy: u16,
-    radius: u16,
-    tone: u8,
-    rotation: PageRotation,
-) {
+/// Ink a one-pixel ring in the 1-bit compose plane, clipped to the page.
+/// A zero radius draws the centre pixel. The display task owns SPI2.
+fn stroke_disk_mono(buf: &mut [u8], cx: u16, cy: u16, radius: u16, rotation: PageRotation) {
     let (page_w, page_h) = rotation.page_size();
     if radius == 0 {
-        set_gray_page(bw, red, cx, cy, tone, rotation);
+        set_black_page(buf, cx, cy, rotation);
         return;
     }
     let outer2 = u32::from(radius).saturating_mul(u32::from(radius));
@@ -1400,7 +1356,7 @@ fn stroke_disk_gray(
                 .saturating_mul(dx.unsigned_abs())
                 .saturating_add(dy.unsigned_abs().saturating_mul(dy.unsigned_abs()));
             if d2 <= outer2 && d2 > inner2 {
-                set_gray_page(bw, red, x, y, tone, rotation);
+                set_black_page(buf, x, y, rotation);
             }
         }
     }
@@ -1607,7 +1563,7 @@ impl DrawTarget for GrayInk<'_> {
     }
 }
 
-/// `embedded-graphics` target over the 1-bit shapes canvas.
+/// `embedded-graphics` target over a 1-bit compose plane.
 ///
 /// Same page axes as [`GrayInk`]. Ink is a cleared bit; the display task
 /// still [`rotate180_mono`](ssd1677_gray4::planes::rotate180_mono) before SPI.
@@ -1619,7 +1575,7 @@ struct MonoInk<'a> {
 }
 
 impl<'a> MonoInk<'a> {
-    /// Borrow the shapes plane for text in the current page.
+    /// Borrow the compose plane for text in the current page.
     fn new(buf: &'a mut [u8], rotation: PageRotation) -> Self {
         Self { buf, rotation }
     }

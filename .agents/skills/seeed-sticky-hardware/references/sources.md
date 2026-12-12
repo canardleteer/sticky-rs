@@ -74,6 +74,7 @@ weighs them.
 | USB debug | CH343P `1a86:55d3`, no probe-rs | — |
 | SPI clock | 10 MHz on a physical unit | The earlier FreeInk SSD1677 profile inherited 40 MHz (above the SSD1677 limit) |
 | Display controller | The Rust image uses SSD1677 and active-high BUSY | Seeed ships an SSD2677 revision under the same product number. The official driver selects a different path. [NYK qualification](../resources/not-yet-confirmed.md#nyk-ssd2677-panel) |
+| SSD1677 partial refresh | Rust uses the archived Seeed OTP `0xFF` path with full previous and current frames. Fixed-hold disk taps advance without a full-screen black flash on a physical Sticky. | Seeed's current SSD1677 driver sends `0x21` and uses `0xFC` until the panel enters standby. [Target refresh check](../resources/not-yet-confirmed.md#nyk-target-refresh) |
 | Display orientation | mirror_x+180° on a physical unit | The recorded FreeInk profile used `NO_FLIP`; the ESPHome preset used `mirror_x`. [Orientation check](../resources/not-yet-confirmed.md#nyc-esphome-orient) |
 | GPIO9 | Stock firmware runs it as a **digital any-edge interrupt**. Schematic: 5.1 kΩ / 5.1 kΩ `PWR_IN_VOLT` from `VIN_5V` (~2.5 V at 5 V VBUS), still a valid high | FreeInk analog `PWR_IN_VOLT` matches the sheet. Firmware stays digital |
 | Shared SPI2 | Embassy keeps the volume mounted and serializes SPI2 transactions on Core 1 | The dashboard unmounts after the file read before painting. [NYK bus verification](../resources/not-yet-confirmed.md#nyk-shared-spi) |

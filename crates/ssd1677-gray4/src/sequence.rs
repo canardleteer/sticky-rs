@@ -87,14 +87,15 @@ impl UpdateSequence {
     /// [`crate::planes::PlaneMapping::SEEED_OTP`].
     pub const SEEED_GRAY4: Self = Self(0xd7);
 
-    // Unconfirmed: Lotus and bb_epaper EP397 use 0xFC for "partial" instead of
-    // Seeed [`Self::DISPLAY_MODE_2_WITH_TEMP`]. Not a Table 7-1 named row we
-    // extracted. Do not switch the crate.
+    // The archived Seeed dashboard uses [`Self::DISPLAY_MODE_2_WITH_TEMP`].
+    // The current SSD1677 driver uses 0xFC while the panel is awake. Lotus
+    // and bb_epaper EP397 also use 0xFC. Targets uses the archived sequence.
     // const UNCONFIRMED_BB_EPAPER_PARTIAL: UpdateSequence =
     //     UpdateSequence::from_byte(0xfc);
 
-    // Unconfirmed: Lotus / bb_epaper Display Update Control 1 (0x21). Seeed OTP
-    // never sends 0x21.
+    // The archived Seeed SSD1677 driver omits Display Update Control 1.
+    // The current driver sends [0x00, 0x00] on its partial path. Keep the
+    // two encodings below for reference to Lotus / bb_epaper.
     // const UNCONFIRMED_LOTUS_UPDATE_CONTROL1_FULL: [u8; 2] = [0x40, 0x00];
     // const UNCONFIRMED_LOTUS_UPDATE_CONTROL1_PARTIAL: [u8; 2] = [0x00, 0x00];
 

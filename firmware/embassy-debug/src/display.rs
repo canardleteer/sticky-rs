@@ -43,6 +43,9 @@ use static_cell::ConstStaticCell;
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(15);
 /// After clock-off, BUSY can stay high. Do not sit on it for a full refresh.
 const RESUME_POLL: Duration = Duration::from_millis(2000);
+/// Successful monochrome partial paints allowed between full Targets paints.
+/// Matches the Seeed dashboard's refresh budget to limit residual ink.
+const TARGET_PARTIAL_LIMIT: u8 = 20;
 
 /// Caller-owned mono compose plane, taken once by the display owner.
 /// Static storage keeps the full panel buffer off the task stack.
@@ -148,6 +151,11 @@ struct PaintState {
     kind: RefreshKind,
     /// Cleared before a write or standby transition. Set after a full BUSY pulse.
     completed: PaintedView<CardView>,
+    /// Set until an attempted paint completes. A later paint resets the
+    /// controller if an error left its configuration or RAM uncertain.
+    needs_reinit: bool,
+    /// Completed partial updates since the last full paint.
+    target_partial_count: u8,
 }
 
 /// Shared SPI pins for the panel (same bus as the card).
@@ -182,8 +190,8 @@ pub struct PanelParts {
 ///
 /// On the unit: the current card stays upright in the four in-plane
 /// holds. FaceUp / FaceDown keep the last of those. In the MCU: OTP
-/// gray4 for splash, legend, tones, and pair; OTP 1-bit for
-/// shapes. Page Up 2 s enters panel standby and stays there until
+/// gray4 for splash, legend, tones, pairing, and Wi-Fi. Shapes and Targets
+/// use monochrome. Page Up 2 s enters panel standby and stays there until
 /// Page Up 1 s (resume) or Page Up 5 s (MCU sleep). Page Down 5 s
 /// paints Ferris, parks the panel, and drops the latch. A new in-plane
 /// hold redraws the current card. Default BLE advertises only while
@@ -253,6 +261,8 @@ pub async fn display_task(
     let mut paint = PaintState {
         kind: scene_kind(scene),
         completed: PaintedView::default(),
+        needs_reinit: false,
+        target_partial_count: 0,
     };
     #[cfg(feature = "pair")]
     crate::pair::set_visible(scene == Scene::Pair);
@@ -403,17 +413,16 @@ pub async fn display_task(
     }
 }
 
-/// OTP gray4 for the cards, with OTP monochrome full refresh for shapes.
-///
-/// The Ferris off-screen is [`Scene::Splash`]: [`paint_off_card`] forces gray4.
+/// Select the first OTP waveform when showing a scene or rebuilding it after
+/// controller state loss. Targets can use partial once a mono frame is known.
 fn scene_kind(scene: Scene) -> RefreshKind {
     match scene {
-        Scene::Splash | Scene::Legend | Scene::Tones | Scene::Targets => RefreshKind::Gray4,
+        Scene::Splash | Scene::Legend | Scene::Tones => RefreshKind::Gray4,
         #[cfg(feature = "pair")]
         Scene::Pair => RefreshKind::Gray4,
         #[cfg(feature = "wifi")]
         Scene::WifiSurvey | Scene::WifiAp => RefreshKind::Gray4,
-        Scene::Shapes => RefreshKind::Full,
+        Scene::Shapes | Scene::Targets => RefreshKind::Full,
     }
 }
 
@@ -436,11 +445,43 @@ async fn refresh<SPI, DC, RST, BUSY>(
     BUSY: InputPin<Error = DC::Error> + Wait<Error = DC::Error>,
 {
     let view = CardView::capture(scene, rotation);
+    // The old mark comes from the last BUSY-completed frame, and must
+    // share the new one’s orientation. begin() then invalidates that receipt
+    // until this paint finishes. A gray4 card cannot seed a partial update.
+    let comparison = match (view.card, paint.completed.last()) {
+        (
+            Card::Targets(_),
+            Some(CardView {
+                card: Card::Targets(mark),
+                rotation: previous_rotation,
+            }),
+        ) if *previous_rotation == rotation
+            && paint.target_partial_count < TARGET_PARTIAL_LIMIT =>
+        {
+            Some(*mark)
+        }
+        _ => None,
+    };
     if !paint.completed.begin(&view) {
         return;
     }
-    let next = scene_kind(scene);
-    if next != paint.kind {
+    let next = if comparison.is_some() {
+        RefreshKind::Partial
+    } else {
+        scene_kind(scene)
+    };
+    let recovering = paint.needs_reinit;
+    paint.needs_reinit = true;
+    if recovering || next != paint.kind {
+        // The archived SSD1677 driver pulses RST on entry into partial mode.
+        // Both RAM planes will be replaced, so the comparison survives in
+        // the captured mark even though resetting can discard controller RAM.
+        if (recovering || next == RefreshKind::Partial)
+            && (driver.hardware_reset().is_err() || !busy_cleared(driver, REFRESH_TIMEOUT).await)
+        {
+            println!("embassy-debug: epd reset failed");
+            return;
+        }
         if driver.init(&next.controller_config()).is_err() {
             println!("embassy-debug: epd re-init failed");
             return;
@@ -448,17 +489,13 @@ async fn refresh<SPI, DC, RST, BUSY>(
         paint.kind = next;
     }
 
-    match next {
-        RefreshKind::Gray4 => {
-            if !write_gray4_scene(driver, draw, tx, &view) {
-                return;
-            }
-        }
-        RefreshKind::Full | RefreshKind::Partial => {
-            if !write_mono_scene(driver, draw, tx, rotation) {
-                return;
-            }
-        }
+    let written = match view.card {
+        Card::Targets(mark) => write_targets_frame(driver, draw, tx, rotation, mark, comparison),
+        Card::Shapes => write_mono_scene(driver, draw, tx, rotation),
+        _ => write_gray4_scene(driver, draw, tx, &view),
+    };
+    if !written {
+        return;
     }
 
     if let Some(temp) = next.temperature_override() {
@@ -476,6 +513,12 @@ async fn refresh<SPI, DC, RST, BUSY>(
     match with_timeout(REFRESH_TIMEOUT, driver.wait_for_refresh_async()).await {
         Ok(Ok(())) => {
             paint.completed.complete(view);
+            paint.needs_reinit = false;
+            paint.target_partial_count = if next == RefreshKind::Partial {
+                paint.target_partial_count + 1
+            } else {
+                0
+            };
             emit(Event::Scene {
                 t_ms: now_ms(),
                 scene,
@@ -875,6 +918,70 @@ where
     true
 }
 
+/// Load the full SSD1677 RAM window for a monochrome Targets paint. A partial
+/// update sends the BUSY-completed mark to 0x26 and the requested mark to
+/// 0x24, as in Seeed's SSD1677 dashboard. Reconstructing the previous frame
+/// in the existing compose and transmit buffers avoids another framebuffer.
+/// The full mode seeds both planes with the new frame. Return false if either
+/// rotation or transfer fails so the caller skips master activation.
+fn write_targets_frame<SPI, DC, RST, BUSY, DELAY>(
+    driver: &mut Ssd1677<SPI, DC, RST, BUSY, DELAY, ssd1677_gray4::Active>,
+    draw: &mut [u8; display::PLANE_BYTES],
+    tx: &mut [u8; display::PLANE_BYTES],
+    rotation: PageRotation,
+    mark: TargetMark,
+    comparison: Option<TargetMark>,
+) -> bool
+where
+    SPI: embedded_hal::spi::SpiDevice,
+    DC: embedded_hal::digital::OutputPin,
+    RST: embedded_hal::digital::OutputPin<Error = DC::Error>,
+    BUSY: InputPin<Error = DC::Error>,
+    DELAY: embedded_hal::delay::DelayNs,
+{
+    let window = display::FULL_WINDOW;
+    let width = usize::from(display::WIDTH);
+    let height = usize::from(display::HEIGHT);
+    if let Some(previous) = comparison {
+        draw_targets(draw, rotation, previous);
+        if rotate180_mono(draw, width, height, tx).is_err() {
+            println!("embassy-debug: epd rotate failed");
+            return false;
+        }
+        if driver
+            .set_cursor(window.x_start, window.y_start)
+            .and_then(|()| driver.write_second_plane(tx))
+            .is_err()
+        {
+            println!("embassy-debug: epd comparison write failed");
+            return false;
+        }
+    }
+
+    draw_targets(draw, rotation, mark);
+    if rotate180_mono(draw, width, height, tx).is_err() {
+        println!("embassy-debug: epd rotate failed");
+        return false;
+    }
+    #[cfg(feature = "remote-debug")]
+    crate::remote_debug::publish_mono(draw, rotation);
+
+    // RAM counters advance during the comparison write. Return to the
+    // window origin before loading the current frame.
+    let result = if comparison.is_some() {
+        driver
+            .set_cursor(window.x_start, window.y_start)
+            .and_then(|()| driver.write_black_white_plane(tx))
+    } else {
+        driver.write_gray4_frame(&window, tx, tx)
+    };
+    if result.is_err() {
+        println!("embassy-debug: epd write failed");
+        return false;
+    }
+    true
+}
+
 /// Compose both gray4 planes from a captured card and write them over SPI2.
 /// [`crate::draw`] applies the 180° rotation while composing. A failed write
 /// keeps the caller from activating a partially loaded frame.
@@ -896,14 +1003,13 @@ where
         Card::Splash => draw_splash(bw, red, rotation),
         Card::Legend => draw_legend(bw, red, rotation),
         Card::Tones => draw_tones(bw, red, rotation),
-        Card::Targets(mark) => draw_targets(bw, red, rotation, mark),
         #[cfg(feature = "pair")]
         Card::Pair(pair) => draw_pair(bw, red, rotation, pair),
         #[cfg(feature = "wifi")]
         Card::WifiSurvey { scanning, data } => draw_wifi_survey(bw, red, rotation, scanning, data),
         #[cfg(feature = "wifi")]
         Card::WifiAp(status) => draw_wifi_ap(bw, red, rotation, status),
-        Card::Shapes => unreachable!("shapes use monochrome composition"),
+        Card::Shapes | Card::Targets(_) => unreachable!("card uses monochrome composition"),
     }
 
     // `red` lives in the caller’s `tx` buffer; that is compose, not

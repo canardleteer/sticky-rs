@@ -13,6 +13,13 @@ impl<V> Default for PaintedView<V> {
 }
 
 impl<V: Eq> PaintedView<V> {
+    /// Return the completed view while it is valid as a comparison frame.
+    /// Read it before [`Self::begin`] invalidates it for a new paint.
+    #[must_use]
+    pub fn last(&self) -> Option<&V> {
+        self.last.as_ref()
+    }
+
     /// Skip a request that matches the completed view. Otherwise clear the
     /// cached view before any SPI writes so a failed paint can be retried.
     pub fn begin(&mut self, requested: &V) -> bool {
@@ -78,7 +85,11 @@ mod tests {
     fn a_failed_paint_allows_a_retry_or_a_return_to_the_previous_view() {
         let mut display = PaintedView::default();
         display.complete("targets");
+        assert_eq!(display.last().copied(), Some("targets"));
+        assert!(!display.begin(&"targets"));
+        assert_eq!(display.last().copied(), Some("targets"));
         assert!(display.begin(&"pair idle"));
+        assert_eq!(display.last(), None);
         assert!(display.begin(&"pair idle"));
         assert!(display.begin(&"targets"));
         display.complete("targets");

@@ -53,7 +53,11 @@ master activations and completed BUSY pulses to tell that phase from a
 second refresh. Embassy debug compares the requested card and hold with
 the last completed paint using the same capture for comparison and drawing.
 It forces a paint on boot and standby resume and paints Ferris before
-shutdown.
+shutdown. Targets starts with a full monochrome refresh. At a fixed hold,
+the display task sends the previous and next marks as complete monochrome
+frames for a partial update. Hold changes, resume, and recovery rebuild the
+full frame. The next mark after 20 successful partial updates also uses a
+full refresh to limit ghosting.
 [Seeed refresh guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
 [Target refresh comparison](../resources/not-yet-confirmed.md#nyk-target-refresh)
 [Display refresh test](../../../../firmware/embassy-debug/README.md#display-refresh-test)

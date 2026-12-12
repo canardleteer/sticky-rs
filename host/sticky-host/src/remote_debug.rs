@@ -267,16 +267,10 @@ fn page_png(bw: &[u8], red: Option<&[u8]>, rotation: PageRotation) -> Result<Vec
             } else {
                 (hx, hy)
             };
-            let bit = plane_bit(bw, fx, fy);
-            let rbit = red.is_some_and(|plane| plane_bit(plane, fx, fy));
-            let (r, g, b) = if rbit {
-                (180, 40, 40)
-            } else if bit {
-                (20, 20, 20)
-            } else {
-                (250, 250, 250)
-            };
-            raw.extend_from_slice(&[r, g, b]);
+            raw.extend_from_slice(&snapshot_pixel(
+                plane_bit(bw, fx, fy),
+                red.map(|plane| plane_bit(plane, fx, fy)),
+            ));
         }
     }
     Ok(encode_rgb_png(u32::from(page_w), u32::from(page_h), &raw))
@@ -305,21 +299,25 @@ fn framebuffer_png(
         for x in 0..width as usize {
             let byte = bw[y * stride + x / 8];
             let bit = (byte >> (7 - (x % 8))) & 1;
-            let rbit = red
-                .and_then(|plane| plane.get(y * stride + x / 8))
-                .map(|b| (b >> (7 - (x % 8))) & 1)
-                .unwrap_or(0);
-            let (r, g, b) = if rbit != 0 {
-                (180, 40, 40)
-            } else if bit != 0 {
-                (20, 20, 20)
-            } else {
-                (250, 250, 250)
-            };
-            raw.extend_from_slice(&[r, g, b]);
+            let second = red.map(|plane| {
+                plane
+                    .get(y * stride + x / 8)
+                    .is_some_and(|byte| (byte >> (7 - (x % 8))) & 1 != 0)
+            });
+            raw.extend_from_slice(&snapshot_pixel(bit != 0, second));
         }
     }
     Ok(encode_rgb_png(width, height, &raw))
+}
+
+/// Map a DRAW pixel to the PNG preview palette. Mono sets bits for white
+/// paper, while the inverted gray4 planes set bits for ink.
+fn snapshot_pixel(bw: bool, second: Option<bool>) -> [u8; 3] {
+    match (bw, second) {
+        (_, Some(true)) => [180, 40, 40],
+        (true, Some(false)) | (false, None) => [20, 20, 20],
+        _ => [250, 250, 250],
+    }
 }
 
 fn encode_rgb_png(width: u32, height: u32, raw: &[u8]) -> Vec<u8> {
@@ -585,6 +583,12 @@ mod tests {
         let png = framebuffer_png(&bw, None, 8, 4).expect("png");
         assert_eq!(&png[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
         assert!(png.len() > 32);
+    }
+
+    #[test]
+    fn mono_snapshot_decodes_set_bits_as_paper() {
+        assert_eq!(snapshot_pixel(true, None), [250, 250, 250]);
+        assert_eq!(snapshot_pixel(false, None), [20, 20, 20]);
     }
 
     fn png_size(png: &[u8]) -> (u32, u32) {

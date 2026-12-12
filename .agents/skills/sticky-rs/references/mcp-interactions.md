@@ -148,6 +148,12 @@ acceptance outcomes.
 
 ## Self-test
 
+On Linux, `cargo test --locked -p xtask --test remote_debug_stdio` launches
+an xtask stdio server with an isolated runtime directory. The test discovers
+its tools and checks the missing-broker error, then reads typed status and
+targets from a loopback ConnectRPC owner with a fake transport. `cargo xtask ci`
+runs this test with the host suite.
+
 After rmcp wiring or new tool names, self-test in a
 **freshly launched subagent** (stdio attaches at process
 launch). After a host notify / broker change, rebuild

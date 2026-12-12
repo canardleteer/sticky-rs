@@ -19,8 +19,8 @@ gpt_disk_io = { version = "=0.17.0", default-features = false }
 embedded-io = "0.7.1"
 hadris-io = { version = "=2.5.0", default-features = false }
 embedded-hal.workspace = true
-sha2 = { version = "0.11.1", default-features = false }
-serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
+sha2 = { version = "0.11.3", default-features = false }
+serde = { version = "1.0.230", default-features = false, features = ["derive", "alloc"] }
 serde-json-core = "0.7.0"
 
 [features]

@@ -13,12 +13,12 @@ authors.workspace = true
 [dependencies]
 buffa = { version = "0.9.2", features = ["json"] }
 connectrpc = { version = "0.9.1", default-features = false, features = ["server", "client", "json"] }
-ctrlc = "3.5.2"
+ctrlc = "3.5.4"
 panel-view = { path = "../../crates/panel-view", version = "0.1.0" }
 remote-debug-host = { path = "../remote-debug-host", version = "0.1.0" }
 remote-debug-wire = { path = "../../crates/remote-debug-wire", version = "0.1.0" }
-serde = { version = "1.0.229", features = ["derive"] }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
+serde = { version = "1.0.230", features = ["derive"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 
 [build-dependencies]
 buf-tools = "1.75.0"

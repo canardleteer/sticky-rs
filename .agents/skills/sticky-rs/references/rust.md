@@ -168,6 +168,11 @@ the 96 KiB LAST carve only. DRAW/TX and the BLE / Wi-Fi heap stay
 in internal RAM. Do not add the rest of PSRAM to the global
 allocator (S3 atomics are wrong there).
 
+For Touch Validation, Embassy debug sets `full_refresh_after_partials` in
+its [display configuration](../../../../firmware/embassy-debug/src/main.rs).
+The example uses 20 completed partial paints before the next changed mark
+gets a full refresh. Use `None` to disable the periodic full refresh.
+
 SPI: construct the bus with **only** SCLK/MOSI/MISO and the CS pins in the
 [pin map](../../seeed-sticky-hardware/references/pin-map.md). Do not attach
 GPIO0.

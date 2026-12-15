@@ -56,8 +56,9 @@ It forces a paint on boot and standby resume and paints Ferris before
 shutdown. Targets starts with a full monochrome refresh. At a fixed hold,
 the display task sends the previous and next marks as complete monochrome
 frames for a partial update. Hold changes, resume, and recovery rebuild the
-full frame. The next mark after 20 successful partial updates also uses a
-full refresh to limit ghosting.
+full frame. The Embassy debug example selects 20 successful partial updates
+in its [display configuration](../../../../firmware/embassy-debug/src/main.rs)
+so the next mark gets a full refresh during the ghosting test.
 [Seeed refresh guide](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-refresh/)
 [Target refresh comparison](../resources/not-yet-confirmed.md#nyk-target-refresh)
 [Display refresh test](../../../../firmware/embassy-debug/README.md#display-refresh-test)

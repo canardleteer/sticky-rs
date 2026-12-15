@@ -96,13 +96,18 @@ Agent / toolchain:
    slide. Wait for the next mark before touching again. The final slide brings
    back the center disk. Entry and rotation use a full monochrome refresh.
    With the Sticky held steady, look for the old mark to clear and the next
-   one to appear while the rest of the card stays steady. After 20 partial
-   updates, the next mark uses a full refresh to clear residual marks.
+   one to appear while the rest of the card stays steady. The Embassy debug
+   test configures this display to use a full refresh for the next mark after
+   20 completed partial updates. Watch for residual marks across that refresh.
 4. **Check the trace**. If a temporary activation trace is available, run
    `cargo xtask monitor --output developer-data/display-refresh.log` after the
    flash. Look for one activation and a completed BUSY pulse per card or mark
    change, including one idle paint on Pair entry. The settled card should
    stay visible between inputs.
+
+To try a different cadence, change `full_refresh_after_partials` in
+[`DISPLAY_CONFIG`](src/main.rs) and rebuild the example. Use `None` to
+disable the periodic full refresh.
 
 ## Touch Test Instructions
 

@@ -25,6 +25,7 @@
 // for the process lifetime (latch, parked rails, touch, buzzer).
 #![allow(clippy::forget_non_drop)]
 
+use core::num::NonZeroU8;
 use core::sync::atomic::{AtomicU32, Ordering};
 
 // Charger /CE typestate (parked disabled).
@@ -107,6 +108,13 @@ static EVENTS: Channel<CriticalSectionRawMutex, Event, 32> = Channel::new();
 static BEEPS: Channel<CriticalSectionRawMutex, Beep, 4> = Channel::new();
 /// Atomic count of UART events discarded when the bounded queue was full.
 static DROPPED: AtomicU32 = AtomicU32::new(0);
+
+/// Periodic full refresh setting for the SSD1677 Touch Validation test.
+/// Twenty completed partial paints let a desk test exercise ghosting cleanup
+/// within three walks through the seven marks at a fixed hold.
+const DISPLAY_CONFIG: crate::display::DisplayConfig = crate::display::DisplayConfig {
+    full_refresh_after_partials: NonZeroU8::new(20),
+};
 
 /// Bound the Wi-Fi receive queue's use of internal RAM.
 #[cfg(any(feature = "radio", feature = "wifi"))]
@@ -439,8 +447,15 @@ fn spawn_tasks(
     spawner.spawn(buzzer_task(parts.ledc, parts.buzzer).expect("buzzer task"));
     #[cfg(not(feature = "storage"))]
     spawner.spawn(
-        crate::display::display_task(parts.panel, parts.epd_rail, start, rotation, *spawner)
-            .expect("display task"),
+        crate::display::display_task(
+            parts.panel,
+            parts.epd_rail,
+            start,
+            rotation,
+            DISPLAY_CONFIG,
+            *spawner,
+        )
+        .expect("display task"),
     );
     #[cfg(feature = "storage")]
     {
@@ -467,6 +482,7 @@ fn spawn_tasks(
                                 parts.epd_rail,
                                 start,
                                 rotation,
+                                DISPLAY_CONFIG,
                                 spawner,
                             )
                             .expect("Core 1 display task"),

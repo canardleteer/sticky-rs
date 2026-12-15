@@ -281,10 +281,11 @@ uses `0xFC` when the panel is awake and `0xFF` after standby. It also writes
 On a first-generation physical Sticky held steady, the first disk taps
 advanced the mark without a full-screen black flash. Verify the complete
 dot and slide walk in all four holds, including visible corner hits. Run
-three loops at a fixed hold to cross the full refresh after 20 partial
-updates and check for residual marks. Check entry from gray4 and standby
-resume for a clean first frame. If tracing, verify one activation and one
-completed BUSY pulse per accepted mark.
+three loops at a fixed hold and check for residual marks. The Embassy debug
+image configures a full refresh on the next mark after 20 completed partial
+updates. Check entry from gray4 and standby resume for a clean first frame.
+If tracing, verify one activation and one completed BUSY pulse per accepted
+mark.
 
 ### nyk-shared-spi
 

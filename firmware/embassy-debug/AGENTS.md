@@ -60,9 +60,12 @@ Live-ask, never-erase, and flash I/O: root
   Legend is a document (keys, sleep / standby / power, OTP), not
   72×72 nub boxes.
   Splash, legend, tones, pair, Wi-Fi, and Ferris-off use OTP gray4.
-  Shapes use monochrome full. Targets use monochrome full on entry,
-  hold changes, resume, and recovery. Between full paints, up to 20
-  successful partial updates send the previous and next complete frames.
+  Shapes use monochrome full. Touch Validation uses monochrome full on
+  entry, hold changes, resume, and recovery. Partial updates send the
+  previous and next complete frames. Embassy debug sets the display's
+  `full_refresh_after_partials` to 20 in [src/main.rs](src/main.rs).
+  The next changed mark after that many completed partial updates uses
+  a full refresh. `None` disables the periodic full refresh.
   The SSD1677 uses the archived Seeed OTP sequences.
   Default clock is board `SPI_MAX_HZ` (10 MHz). `--features spi20`
   clocks the panel at 20 MHz; UART prints `spi=20000000`.

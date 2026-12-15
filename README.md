@@ -30,6 +30,8 @@
 
 ## Firmware Examples
 
+Both debug images are examples for testing board features on the Sticky.
+
 <div align="center">
   <img src="docs/assets/first-ferris.png"
        alt="embassy-debug splash on a physical unit, USB-C down"

@@ -8,6 +8,8 @@
 //! compares captured cards before writing SPI2 and records a paint after
 //! BUSY rises and falls. Pixel composition lives in [`crate::draw`].
 
+use core::num::NonZeroU8;
+
 #[cfg(feature = "pair")]
 use crate::draw::draw_pair;
 use crate::draw::{draw_legend, draw_shapes, draw_splash, draw_targets, draw_tones};
@@ -43,9 +45,6 @@ use static_cell::ConstStaticCell;
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(15);
 /// After clock-off, BUSY can stay high. Do not sit on it for a full refresh.
 const RESUME_POLL: Duration = Duration::from_millis(2000);
-/// Successful monochrome partial paints allowed between full Targets paints.
-/// Matches the Seeed dashboard's refresh budget to limit residual ink.
-const TARGET_PARTIAL_LIMIT: u8 = 20;
 
 /// Caller-owned mono compose plane, taken once by the display owner.
 /// Static storage keeps the full panel buffer off the task stack.
@@ -145,8 +144,18 @@ impl CardView {
     }
 }
 
-/// Display owner's controller configuration and last completed view.
+/// Application settings for one display task and its SSD1677 panel.
+pub struct DisplayConfig {
+    /// Successful monochrome partial paints before the next changed Targets
+    /// mark uses a full refresh to limit ghosting. `None` disables periodic
+    /// full refreshes. Targets uses a full paint to seed a new comparison frame.
+    pub full_refresh_after_partials: Option<NonZeroU8>,
+}
+
+/// Display owner's refresh policy, controller mode, and last completed view.
 struct PaintState {
+    /// Cadence selected by the application when it spawns the SPI2 owner.
+    config: DisplayConfig,
     /// OTP configuration selected on the controller.
     kind: RefreshKind,
     /// Cleared before a write or standby transition. Set after a full BUSY pulse.
@@ -154,8 +163,8 @@ struct PaintState {
     /// Set until an attempted paint completes. A later paint resets the
     /// controller if an error left its configuration or RAM uncertain.
     needs_reinit: bool,
-    /// Completed partial updates since the last full paint.
-    target_partial_count: u8,
+    /// Completed partial paints since the last full paint, capped at `u8::MAX`.
+    partial_count: u8,
 }
 
 /// Shared SPI pins for the panel (same bus as the card).
@@ -191,7 +200,8 @@ pub struct PanelParts {
 /// On the unit: the current card stays upright in the four in-plane
 /// holds. FaceUp / FaceDown keep the last of those. In the MCU: OTP
 /// gray4 for splash, legend, tones, pairing, and Wi-Fi. Shapes and Targets
-/// use monochrome. Page Up 2 s enters panel standby and stays there until
+/// use monochrome. The caller sets the full refresh cadence for Targets via
+/// [`DisplayConfig`]. Page Up 2 s enters panel standby and stays there until
 /// Page Up 1 s (resume) or Page Up 5 s (MCU sleep). Page Down 5 s
 /// paints Ferris, parks the panel, and drops the latch. A new in-plane
 /// hold redraws the current card. Default BLE advertises only while
@@ -203,6 +213,7 @@ pub async fn display_task(
     rail: EpdRail<Output<'static>, Enabled>,
     start: Scene,
     start_rotation: PageRotation,
+    config: DisplayConfig,
     #[cfg_attr(not(feature = "storage"), allow(unused_variables))]
     spawner: embassy_executor::Spawner,
 ) {
@@ -259,10 +270,11 @@ pub async fn display_task(
     let mut scene = start;
     let mut rotation = start_rotation;
     let mut paint = PaintState {
+        config,
         kind: scene_kind(scene),
         completed: PaintedView::default(),
         needs_reinit: false,
-        target_partial_count: 0,
+        partial_count: 0,
     };
     #[cfg(feature = "pair")]
     crate::pair::set_visible(scene == Scene::Pair);
@@ -447,7 +459,8 @@ async fn refresh<SPI, DC, RST, BUSY>(
     let view = CardView::capture(scene, rotation);
     // The old mark comes from the last BUSY-completed frame, and must
     // share the new one’s orientation. begin() then invalidates that receipt
-    // until this paint finishes. A gray4 card cannot seed a partial update.
+    // until this paint finishes. Use a full paint when the configured budget
+    // runs out or the last view cannot seed a monochrome partial update.
     let comparison = match (view.card, paint.completed.last()) {
         (
             Card::Targets(_),
@@ -456,7 +469,10 @@ async fn refresh<SPI, DC, RST, BUSY>(
                 rotation: previous_rotation,
             }),
         ) if *previous_rotation == rotation
-            && paint.target_partial_count < TARGET_PARTIAL_LIMIT =>
+            && paint
+                .config
+                .full_refresh_after_partials
+                .is_none_or(|limit| paint.partial_count < limit.get()) =>
         {
             Some(*mark)
         }
@@ -514,8 +530,8 @@ async fn refresh<SPI, DC, RST, BUSY>(
         Ok(Ok(())) => {
             paint.completed.complete(view);
             paint.needs_reinit = false;
-            paint.target_partial_count = if next == RefreshKind::Partial {
-                paint.target_partial_count + 1
+            paint.partial_count = if next == RefreshKind::Partial {
+                paint.partial_count.saturating_add(1)
             } else {
                 0
             };
